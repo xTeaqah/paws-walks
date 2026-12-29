@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import pg from 'pg'
 
@@ -55,6 +55,14 @@ export async function createStore(dataDir) {
       )
     `)
 
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS app_photos (
+        id UUID PRIMARY KEY,
+        image BYTEA NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )
+    `)
+
     const migrateFile = async (key, path, fallback) => {
       const existing = await pool.query('SELECT 1 FROM app_kv WHERE key = $1', [key])
       if (existing.rowCount) return
@@ -98,7 +106,46 @@ export async function createStore(dataDir) {
     return result.rows[0].updated_at.toISOString()
   }
 
+  const photoDir = join(dataDir, 'photos')
+  const read = (key, fallback) => readValue(key, join(dataDir, `${key}.json`), fallback)
+  const write = (key, value) => writeValue(key, join(dataDir, `${key}.json`), value)
+
+  // Changes to one key run one at a time, so two requests cannot overwrite each other.
+  const queues = new Map()
+  function update(key, fallback, change) {
+    const run = (queues.get(key) ?? Promise.resolve()).then(async () => {
+      const next = await change(await read(key, fallback))
+      await write(key, next)
+      return next
+    })
+    queues.set(key, run.catch(() => {}))
+    return run
+  }
+
   return {
+    read,
+    write,
+    update,
+    async savePhoto(id, image) {
+      if (pool) {
+        await pool.query('INSERT INTO app_photos (id, image) VALUES ($1, $2)', [id, image])
+        return
+      }
+      mkdirSync(photoDir, { recursive: true })
+      writeFileSync(join(photoDir, `${id}.jpg`), image)
+    },
+    async loadPhoto(id) {
+      if (pool) {
+        const result = await pool.query('SELECT image FROM app_photos WHERE id = $1', [id])
+        return result.rows[0]?.image ?? null
+      }
+      const path = join(photoDir, `${id}.jpg`)
+      return existsSync(path) ? readFileSync(path) : null
+    },
+    async deletePhoto(id) {
+      if (pool) await pool.query('DELETE FROM app_photos WHERE id = $1', [id])
+      else rmSync(join(photoDir, `${id}.jpg`), { force: true })
+    },
     usingPostgres: Boolean(pool),
     async loadConfig() {
       return readValue('config', configPath, { walkerKey: '' })

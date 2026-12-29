@@ -56,7 +56,49 @@ export function agreementStatus(
   return 'unsigned'
 }
 
-export function agreementLink(token: string, publicBaseUrl: string): string {
+export function publicLink(
+  page: 'sign' | 'invoice' | 'report' | 'portal',
+  token: string,
+  publicBaseUrl: string,
+): string {
   const base = (publicBaseUrl || window.location.origin).replace(/\/$/, '')
-  return `${base}/sign/${token}`
+  return `${base}/${page}/${token}`
+}
+
+export function agreementLink(token: string, publicBaseUrl: string): string {
+  return publicLink('sign', token, publicBaseUrl)
+}
+
+export function smsUrl(phone: string, message: string): string {
+  return `sms:${phone.replace(/[^\d+]/g, '')}&body=${encodeURIComponent(message)}`
+}
+
+/** Driving route through every stop, in walk order. Google Maps is used because Apple Maps links take one stop. */
+export function routeUrl(addresses: string[]): string {
+  const stops = addresses.filter((address, index) => address && address !== addresses[index - 1])
+  const params = new URLSearchParams({ api: '1', travelmode: 'driving', destination: stops[stops.length - 1] ?? '' })
+  if (stops.length > 1) params.set('waypoints', stops.slice(0, -1).join('|'))
+  return `https://www.google.com/maps/dir/?${params}`
+}
+
+/** Finished, unpaid walks that are not on an invoice yet. */
+export function walksToInvoice(data: AppData, clientId: string): Walk[] {
+  const invoiced = new Set(data.invoices.flatMap((invoice) => invoice.walkIds))
+  return data.walks
+    .filter(
+      (walk) =>
+        walk.clientId === clientId &&
+        walk.status === 'completed' &&
+        walk.payment === 'unpaid' &&
+        !invoiced.has(walk.id),
+    )
+    .sort((a, b) => a.date.localeCompare(b.date))
+}
+
+export function vaccinationsDue(data: AppData, before: string) {
+  return data.clients.flatMap((client) =>
+    client.dogs
+      .filter((dog) => dog.vaccinationDue && dog.vaccinationDue <= before)
+      .map((dog) => ({ client, dog, due: dog.vaccinationDue as string })),
+  )
 }

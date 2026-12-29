@@ -8,15 +8,15 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { brandedBusinessName } from '../data/brand'
-import { defaultAgreementTemplate } from '../data/agreement'
 import { createSeedData, emptyData } from '../data/seed'
 import {
   ApiError,
   claimPairingCode,
   fetchAppState,
   fetchAppStateWithKey,
+  fetchRequests,
   fetchSignedAgreements,
+  replyToRequest,
   saveAppState,
   setSyncKey,
 } from '../lib/api'
@@ -28,6 +28,7 @@ import {
   hasUnsavedEdits,
   keepReplacedCopy,
   loadData,
+  normalize,
   saveData,
   setSyncedAt,
   setUnsavedEdits,
@@ -37,6 +38,7 @@ import type {
   AgreementTemplate,
   AppData,
   Client,
+  CustomerRequest,
   Expense,
   RecurringWalk,
   Settings,
@@ -53,8 +55,16 @@ export interface PendingLink {
   updatedAt: string | null
 }
 
+type Records = Pick<AppData, 'invoices' | 'mileage' | 'incidents'>
+type RecordKind = keyof Records
+
 interface StoreValue {
   data: AppData
+  requests: CustomerRequest[]
+  answerRequest: (request: CustomerRequest, accept: boolean) => Promise<void>
+  saveRecord: <K extends RecordKind>(kind: K, item: Records[K][number]) => void
+  deleteRecord: (kind: RecordKind, id: string) => void
+  setInvoicePaid: (id: string, paid: boolean) => void
   syncStatus: SyncStatus
   prepareLink: (codeOrKey: string) => Promise<PendingLink>
   finishLink: (link: PendingLink, keep: 'remote' | 'local') => Promise<void>
@@ -115,28 +125,28 @@ function mergeSigned(current: AppData, signed: SignedAgreement[]): AppData {
   }
 }
 
+/** Moving a regular walk leaves a cancelled marker behind, or the weekly slot would be booked again. */
+function putWalk(walks: Walk[], walk: Walk): Walk[] {
+  const previous = walks.find((item) => item.id === walk.id)
+  if (!previous) return [...walks, walk]
+  if (previous.recurringId && previous.date !== walk.date) {
+    return [
+      ...walks.map((item) => (item.id === walk.id ? { ...walk, recurringId: undefined } : item)),
+      { ...previous, id: createId('wk'), status: 'cancelled' },
+    ]
+  }
+  return walks.map((item) => (item.id === walk.id ? walk : item))
+}
+
 function hydrate(data: AppData): AppData {
   const { from, to } = defaultHorizon()
-  return ensureRecurringWalks(
-    {
-      ...data,
-      agreementTemplate: data.agreementTemplate ?? defaultAgreementTemplate(),
-      agreements: data.agreements ?? [],
-      invites: data.invites ?? [],
-      settings: {
-        ...data.settings,
-        businessName: brandedBusinessName(data.settings.businessName),
-        publicBaseUrl: data.settings.publicBaseUrl ?? '',
-      },
-    },
-    from,
-    to,
-  )
+  return ensureRecurringWalks(normalize(data), from, to)
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<AppData>(() => hydrate(loadData()))
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('checking')
+  const [requests, setRequests] = useState<CustomerRequest[]>([])
   const latest = useRef(data)
   const saveTimer = useRef<number | null>(null)
 
@@ -180,6 +190,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (mergeSigned(latest.current, signed) !== latest.current) {
         edit((current) => hydrate(mergeSigned(current, signed)))
       }
+      const waiting = (await fetchRequests()).filter((request) => request.status === 'pending')
+      setRequests((current) => (JSON.stringify(current) === JSON.stringify(waiting) ? current : waiting))
       setSyncStatus('saved')
     } catch (error) {
       reportFailure(error)
@@ -246,6 +258,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
     return {
       data,
+      requests,
       syncStatus,
       prepareLink,
       finishLink,
@@ -264,14 +277,75 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           recurring: current.recurring.filter((item) => item.clientId !== id),
           agreements: current.agreements.filter((item) => item.clientId !== id),
           invites: current.invites.filter((item) => item.clientId !== id),
+          incidents: current.incidents.filter((item) => item.clientId !== id),
         })),
       saveWalk: (walk) =>
         update((current) => ({
           ...current,
-          walks: current.walks.some((item) => item.id === walk.id)
-            ? current.walks.map((item) => (item.id === walk.id ? walk : item))
-            : [...current.walks, walk],
+          walks: putWalk(current.walks, walk),
         })),
+      answerRequest: async (request, accept) => {
+        await replyToRequest(request.id, accept ? 'accepted' : 'declined')
+        setRequests((current) => current.filter((item) => item.id !== request.id))
+        if (!accept) return
+        update((current) => {
+          const walk = current.walks.find((item) => item.id === request.walkId)
+          if (request.type === 'cancel') {
+            return {
+              ...current,
+              walks: current.walks.map((item) => (item.id === walk?.id ? { ...item, status: 'cancelled' } : item)),
+            }
+          }
+          if (request.type === 'move') {
+            if (!walk) return current
+            const moved = { ...walk, date: request.date, startTime: request.startTime }
+            return { ...current, walks: putWalk(current.walks, moved) }
+          }
+          const client = current.clients.find((item) => item.id === request.clientId)
+          if (!client) return current
+          return {
+            ...current,
+            walks: putWalk(current.walks, {
+              id: createId('wk'),
+              clientId: client.id,
+              date: request.date,
+              startTime: request.startTime,
+              durationMin: current.settings.defaultDuration,
+              price: client.rate,
+              status: 'scheduled',
+              payment: 'unpaid',
+              notes: request.note,
+            }),
+          }
+        })
+      },
+      saveRecord: (kind, item) =>
+        update((current) => {
+          const list = current[kind] as { id: string }[]
+          const next = list.some((entry) => entry.id === item.id)
+            ? list.map((entry) => (entry.id === item.id ? item : entry))
+            : [...list, item]
+          return { ...current, [kind]: next }
+        }),
+      deleteRecord: (kind, id) =>
+        update((current) => ({
+          ...current,
+          [kind]: (current[kind] as { id: string }[]).filter((entry) => entry.id !== id),
+        })),
+      setInvoicePaid: (id, paid) =>
+        update((current) => {
+          const invoice = current.invoices.find((item) => item.id === id)
+          if (!invoice) return current
+          return {
+            ...current,
+            invoices: current.invoices.map((item) =>
+              item.id === id ? { ...item, status: paid ? 'paid' : 'sent' } : item,
+            ),
+            walks: current.walks.map((walk) =>
+              invoice.walkIds.includes(walk.id) ? { ...walk, payment: paid ? 'paid' : 'unpaid' } : walk,
+            ),
+          }
+        }),
       deleteWalk: (id) =>
         update((current) => {
           const walk = current.walks.find((item) => item.id === id)
@@ -406,7 +480,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         price: data.settings.defaultRate,
       }),
     }
-  }, [data, edit, finishLink, prepareLink, syncStatus])
+  }, [data, edit, finishLink, prepareLink, requests, syncStatus])
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }

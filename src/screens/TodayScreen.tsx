@@ -1,18 +1,23 @@
-import { formatDayLabel, greetingForNow, toISODate } from '../lib/dates'
-import { clientBalance, dogNames, getClient, mapsUrl, telUrl } from '../lib/lookup'
+import { useState } from 'react'
+import { addDays, formatDayLabel, formatShortDate, formatTime, greetingForNow, toISODate } from '../lib/dates'
+import { clientBalance, dogNames, getClient, mapsUrl, routeUrl, telUrl, vaccinationsDue } from '../lib/lookup'
 import { formatMoney } from '../lib/money'
 import { sortWalks } from '../lib/schedule'
 import { useStore } from '../state/store'
 import { Icon } from '../components/Icon'
 import { WalkCard } from '../components/WalkCard'
-import type { Overlay, Walk } from '../types'
+import type { CustomerRequest, Overlay } from '../types'
+
+const REQUEST_TITLE = { book: 'Wants a walk', move: 'Wants to move a walk', cancel: 'Wants to cancel' }
 
 export function TodayScreen({
   onOpen,
 }: {
   onOpen: (overlay: Overlay) => void
 }) {
-  const { data, saveWalk, syncStatus } = useStore()
+  const { data, syncStatus, requests, answerRequest } = useStore()
+  const [answering, setAnswering] = useState('')
+  const [requestError, setRequestError] = useState('')
   const today = toISODate(new Date())
   const walks = sortWalks(data.walks.filter((walk) => walk.date === today && walk.status !== 'cancelled'))
   const remaining = walks.filter((walk) => walk.status === 'scheduled')
@@ -23,8 +28,19 @@ export function TodayScreen({
     .filter((walk) => walk.status === 'completed')
     .reduce((sum, walk) => sum + walk.price, 0)
 
-  const completeWalk = (walk: Walk) => {
-    saveWalk({ ...walk, status: 'completed' })
+  const stops = remaining.map((walk) => getClient(data, walk.clientId)?.address ?? '').filter(Boolean)
+  const vaccinations = vaccinationsDue(data, toISODate(addDays(new Date(), 30)))
+
+  const answer = async (request: CustomerRequest, accept: boolean) => {
+    setAnswering(request.id)
+    setRequestError('')
+    try {
+      await answerRequest(request, accept)
+    } catch {
+      setRequestError('Your reply could not be sent. Check your signal and try again.')
+    } finally {
+      setAnswering('')
+    }
   }
 
   return (
@@ -50,6 +66,56 @@ export function TodayScreen({
           <strong>This device is not backed up.</strong> Tap to link it to your saved records.
         </button>
       ) : null}
+
+      {requests.map((request) => {
+        const from = getClient(data, request.clientId)
+        const original = data.walks.find((walk) => walk.id === request.walkId)
+        return (
+          <article key={request.id} className="hero-card slim request-card">
+            <p className="eyebrow">{REQUEST_TITLE[request.type]}</p>
+            <h2>{from?.name ?? 'Customer'}</h2>
+            {request.type === 'move' && original ? (
+              <p className="muted">
+                From {formatShortDate(original.date)}, {formatTime(original.startTime)}
+              </p>
+            ) : null}
+            <p>
+              {formatDayLabel(request.date)}, {formatTime(request.startTime)}
+            </p>
+            {request.note ? <p className="note">{request.note}</p> : null}
+            <div className="action-row">
+              <button
+                type="button"
+                className="secondary-btn"
+                disabled={answering === request.id}
+                onClick={() => void answer(request, false)}
+              >
+                Decline
+              </button>
+              <button
+                type="button"
+                className="primary-btn"
+                disabled={answering === request.id}
+                onClick={() => void answer(request, true)}
+              >
+                Accept
+              </button>
+            </div>
+          </article>
+        )
+      })}
+      {requestError ? <p className="alert sync-banner">{requestError}</p> : null}
+
+      {vaccinations.map(({ client, dog, due }) => (
+        <button
+          key={dog.id}
+          type="button"
+          className="alert sync-banner"
+          onClick={() => onOpen({ type: 'client', id: client.id })}
+        >
+          <strong>{dog.name}:</strong> vaccinations {due < today ? 'were due' : 'due'} {formatShortDate(due)}
+        </button>
+      ))}
 
       <div className="stat-row">
         <article className="stat-card">
@@ -89,8 +155,8 @@ export function TodayScreen({
                 Maps
               </a>
             ) : null}
-            <button type="button" className="primary-btn" onClick={() => completeWalk(next)}>
-              Mark done
+            <button type="button" className="primary-btn" onClick={() => onOpen({ type: 'walk', id: next.id })}>
+              {next.startedAt ? 'In progress' : 'Start'}
             </button>
           </div>
         </article>
@@ -113,6 +179,11 @@ export function TodayScreen({
       </div>
 
       <div className="stack">
+        {stops.length > 1 ? (
+          <a className="secondary-btn" href={routeUrl(stops)} target="_blank" rel="noreferrer">
+            Route for the {stops.length} walks left
+          </a>
+        ) : null}
         {walks.length ? (
           walks.map((walk) => (
             <WalkCard key={walk.id} walk={walk} onOpen={(item) => onOpen({ type: 'walk', id: item.id })} />

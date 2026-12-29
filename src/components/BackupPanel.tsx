@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { createPairingCode, getSyncKey } from '../lib/api'
+import { passkeyMessage, passkeysSupported, signInWithPasskey } from '../lib/device'
 import { useStore, type PendingLink, type SyncStatus } from '../state/store'
 import type { AppData } from '../types'
 
@@ -25,16 +26,24 @@ export function BackupPanel() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const run = async (task: () => Promise<void>) => {
+  const run = async (task: () => Promise<void>, explain?: (reason: unknown) => string) => {
     setBusy(true)
     setError('')
     try {
       await task()
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Something went wrong. Please try again.')
+      setError(
+        explain?.(reason) ?? (reason instanceof Error ? reason.message : 'Something went wrong. Please try again.'),
+      )
     } finally {
       setBusy(false)
     }
+  }
+
+  const open = async (codeOrKey: string) => {
+    const link = await prepareLink(codeOrKey)
+    if (link.remote) setPending(link)
+    else await finishLink(link, 'local')
   }
 
   const finish = (link: PendingLink, keep: 'remote' | 'local') =>
@@ -74,15 +83,21 @@ export function BackupPanel() {
           className="form"
           onSubmit={(event) => {
             event.preventDefault()
-            void run(async () => {
-              const link = await prepareLink(entry)
-              if (link.remote) setPending(link)
-              else await finishLink(link, 'local')
-            })
+            void run(() => open(entry))
           }}
         >
+          {passkeysSupported() ? (
+            <button
+              type="button"
+              className="primary-btn"
+              disabled={busy}
+              onClick={() => void run(async () => open(await signInWithPasskey()), passkeyMessage)}
+            >
+              Sign in with Face ID
+            </button>
+          ) : null}
           <p className="muted">
-            On the device that is already linked, open Settings and tap Link another device. Then type the code here.
+            No Face ID set up yet? On the device that is already linked, open Settings and tap Link another device. Then type the code here.
           </p>
           <label>
             Code or recovery key
@@ -94,7 +109,7 @@ export function BackupPanel() {
               autoCorrect="off"
             />
           </label>
-          <button type="submit" className="primary-btn" disabled={busy || !entry.trim()}>
+          <button type="submit" className="secondary-btn" disabled={busy || !entry.trim()}>
             Link this device
           </button>
         </form>

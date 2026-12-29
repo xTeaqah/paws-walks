@@ -5,13 +5,15 @@ import { VitePWA } from 'vite-plugin-pwa'
 export default defineConfig({
   server: {
     proxy: {
-      '/api': 'http://127.0.0.1:8787',
+      // Keeps the original host so passkey checks see the address the browser used.
+      '/api': { target: 'http://127.0.0.1:8787', changeOrigin: false },
     },
   },
   plugins: [
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      workbox: { importScripts: ['push-sw.js'], navigateFallbackDenylist: [/^\/api\//] },
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Wags & Walks',

@@ -63,6 +63,20 @@ export function ClientFormScreen({
             placeholder="Lockbox, gate code, where the lead lives"
           />
         </label>
+        <label className="tick-row">
+          <input
+            type="checkbox"
+            checked={Boolean(client.keyHeld)}
+            onChange={(event) => update({ keyHeld: event.target.checked })}
+          />
+          <span>I hold a key for this client</span>
+        </label>
+        {client.keyHeld ? (
+          <label>
+            Key tag or where it is kept
+            <input value={client.keyLabel ?? ''} onChange={(event) => update({ keyLabel: event.target.value })} />
+          </label>
+        ) : null}
         <label>
           Walk rate
           <input
@@ -134,6 +148,22 @@ export function ClientFormScreen({
             <label>
               Age
               <input value={dog.age} onChange={(event) => updateDog(dog.id, { age: event.target.value })} />
+            </label>
+            <label>
+              Vaccinations due
+              <input
+                type="date"
+                value={dog.vaccinationDue ?? ''}
+                onChange={(event) => updateDog(dog.id, { vaccinationDue: event.target.value })}
+              />
+            </label>
+            <label>
+              Microchip number
+              <input
+                inputMode="numeric"
+                value={dog.microchip ?? ''}
+                onChange={(event) => updateDog(dog.id, { microchip: event.target.value })}
+              />
             </label>
             <label>
               Medical

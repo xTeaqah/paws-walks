@@ -3,6 +3,7 @@ import { randomInt, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createExtras } from './extras.mjs'
 import { createStore } from './store.mjs'
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '..')
@@ -68,6 +69,8 @@ async function walkerAuthorized(req) {
   return Boolean(config.walkerKey) && key === config.walkerKey
 }
 
+const extras = await createExtras({ store, authorized: walkerAuthorized, send, readBody })
+
 function publicInvite(invite) {
   return {
     token: invite.token,
@@ -125,6 +128,8 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url || '/', 'http://localhost')
 
   try {
+    if (await extras.handle(req, res, url)) return
+
     if (req.method === 'POST' && url.pathname === '/api/setup') {
       const body = await readBody(req)
       const key = String(body.key || '').trim()
@@ -304,6 +309,7 @@ const server = createServer(async (req, res) => {
       invite.status = 'signed'
       invite.signed = signed
       await store.saveInvites(db)
+      void extras.notify('Agreement signed', `${signerName} has signed their agreement.`).catch(() => {})
       send(res, 200, { ok: true, signedAt: signed.signedAt })
       return
     }

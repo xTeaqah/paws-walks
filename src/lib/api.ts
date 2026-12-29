@@ -1,4 +1,4 @@
-import type { AppData, PublicInvite, SignedAgreement } from '../types'
+import type { AppData, CustomerRequest, PublicInvite, SignedAgreement } from '../types'
 
 const KEY_STORAGE = 'paws-walks-sync-key'
 
@@ -23,7 +23,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}, auth = false): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}, auth = false): Promise<T> {
   const headers = new Headers(init.headers)
   headers.set('Content-Type', 'application/json')
   if (auth) headers.set('Authorization', `Bearer ${getSyncKey()}`)
@@ -68,6 +68,14 @@ export async function fetchSignedAgreements(): Promise<SignedAgreement[]> {
 export async function fetchAppState(): Promise<{ data: AppData | null; updatedAt: string | null }> {
   await ensureApiReady()
   return request('/api/state', {}, true)
+}
+
+export async function fetchRequests(): Promise<CustomerRequest[]> {
+  return request('/api/requests', {}, true)
+}
+
+export async function replyToRequest(id: string, status: 'accepted' | 'declined'): Promise<void> {
+  await request(`/api/requests/${id}`, { method: 'POST', body: JSON.stringify({ status }) }, true)
 }
 
 export async function createPairingCode(): Promise<{ code: string; minutes: number }> {

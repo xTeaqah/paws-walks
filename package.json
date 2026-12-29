@@ -7,13 +7,17 @@
     "dev": "node scripts/dev.mjs",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "test": "node --test server/",
     "preview": "vite preview",
     "start": "node server/index.mjs"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.1",
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "web-push": "^4.0.0",
     "workbox-window": "^7.4.1"
   },
   "devDependencies": {

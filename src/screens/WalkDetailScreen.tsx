@@ -1,9 +1,32 @@
+import { useEffect, useRef, useState } from 'react'
+import { deletePhoto, photoUrl, shareLink, uploadPhoto } from '../lib/device'
 import { formatDayLabel, formatTime } from '../lib/dates'
-import { dogNames, getClient, mapsUrl, telUrl } from '../lib/lookup'
+import { dogNames, getClient, mapsUrl, publicLink, telUrl } from '../lib/lookup'
 import { formatMoney } from '../lib/money'
 import { useStore } from '../state/store'
 import { Sheet } from '../components/Sheet'
-import type { Overlay } from '../types'
+import type { Overlay, Walk, WalkReport } from '../types'
+
+const REPORT_ITEMS: { id: keyof WalkReport; label: string }[] = [
+  { id: 'wee', label: 'Wee' },
+  { id: 'poo', label: 'Poo' },
+  { id: 'water', label: 'Water' },
+  { id: 'treats', label: 'Treats' },
+]
+
+function Elapsed({ since }: { since: string }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const seconds = Math.max(0, Math.floor((now - Date.parse(since)) / 1000))
+  return (
+    <strong className="timer">
+      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
+    </strong>
+  )
+}
 
 export function WalkDetailScreen({
   id,
@@ -17,6 +40,13 @@ export function WalkDetailScreen({
   const { data, saveWalk, deleteWalk } = useStore()
   const walk = data.walks.find((item) => item.id === id)
   const client = walk ? getClient(data, walk.clientId) : undefined
+  const current = useRef(walk)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+
+  useEffect(() => {
+    current.current = walk
+  }, [walk])
 
   if (!walk) {
     return (
@@ -25,6 +55,37 @@ export function WalkDetailScreen({
       </Sheet>
     )
   }
+
+  const change = (patch: Partial<Walk>) => {
+    const next = { ...(current.current ?? walk), ...patch }
+    current.current = next
+    saveWalk(next)
+  }
+
+  const addPhotos = async (files: File[]) => {
+    setBusy(true)
+    setMessage('')
+    try {
+      for (const file of files) {
+        const photoId = await uploadPhoto(file)
+        change({ photoIds: [...(current.current?.photoIds ?? []), photoId] })
+      }
+    } catch {
+      setMessage('A photo could not be uploaded. Check your signal and try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const sendReport = async () => {
+    const token = walk.reportToken ?? crypto.randomUUID()
+    if (!walk.reportToken) change({ reportToken: token })
+    const link = publicLink('report', token, data.settings.publicBaseUrl)
+    const result = await shareLink('Walk report', `Here is how ${dogNames(client)} got on today.`, link)
+    if (result === 'copied') setMessage('Report link copied. Paste it into a message to your customer.')
+  }
+
+  const photos = walk.photoIds ?? []
 
   return (
     <Sheet
@@ -45,6 +106,7 @@ export function WalkDetailScreen({
         <p className="muted">
           {walk.durationMin} min · {formatMoney(walk.price, data.settings.currency)}
         </p>
+        {client?.keyHeld ? <p className="note">You hold a key{client.keyLabel ? `: ${client.keyLabel}` : ''}</p> : null}
         {client?.accessNotes ? <p className="note">{client.accessNotes}</p> : null}
         <div className="action-row">
           {client?.phone ? (
@@ -60,47 +122,152 @@ export function WalkDetailScreen({
         </div>
       </article>
 
+      {walk.status === 'cancelled' ? (
+        <section className="detail-block">
+          <h3>This walk is cancelled</h3>
+          <button type="button" className="secondary-btn" onClick={() => change({ status: 'scheduled' })}>
+            Put it back on the schedule
+          </button>
+        </section>
+      ) : (
+        <>
+          <section className="detail-block">
+            {walk.status === 'scheduled' && walk.startedAt ? (
+              <p className="split-line">
+                <span>Walk in progress</span>
+                <Elapsed since={walk.startedAt} />
+              </p>
+            ) : (
+              <h3>{walk.status === 'completed' ? 'Walk done' : 'Ready to go?'}</h3>
+            )}
+            <div className="stack">
+              {walk.status === 'scheduled' && !walk.startedAt ? (
+                <button
+                  type="button"
+                  className="primary-btn"
+                  onClick={() => change({ startedAt: new Date().toISOString() })}
+                >
+                  Start walk
+                </button>
+              ) : null}
+              {walk.status === 'scheduled' ? (
+                <button
+                  type="button"
+                  className={walk.startedAt ? 'primary-btn' : 'secondary-btn'}
+                  onClick={() =>
+                    change({
+                      status: 'completed',
+                      ...(walk.startedAt ? { finishedAt: new Date().toISOString() } : {}),
+                    })
+                  }
+                >
+                  {walk.startedAt ? 'Finish walk' : 'Mark walk done'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  onClick={() => change({ payment: walk.payment === 'paid' ? 'unpaid' : 'paid' })}
+                >
+                  {walk.payment === 'paid' ? 'Mark unpaid' : 'Mark paid'}
+                </button>
+              )}
+            </div>
+          </section>
+
+          <section className="detail-block">
+            <h3>Report card</h3>
+            <div className="chip-row">
+              {REPORT_ITEMS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="chip"
+                  aria-pressed={Boolean(walk.report?.[item.id])}
+                  onClick={() => change({ report: { ...walk.report, [item.id]: !walk.report?.[item.id] } })}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            {photos.length ? (
+              <div className="photo-grid">
+                {photos.map((photoId) => (
+                  <button
+                    key={photoId}
+                    type="button"
+                    aria-label="Remove photo"
+                    onClick={() => {
+                      if (!confirm('Remove this photo?')) return
+                      change({ photoIds: photos.filter((item) => item !== photoId) })
+                      void deletePhoto(photoId).catch(() => {})
+                    }}
+                  >
+                    <img src={photoUrl(photoId)} alt="From this walk" />
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <div className="stack">
+              <label className="secondary-btn file-btn">
+                {busy ? 'Uploading…' : 'Add photos'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  disabled={busy}
+                  onChange={(event) => {
+                    const files = [...(event.target.files ?? [])]
+                    event.target.value = ''
+                    if (files.length) void addPhotos(files)
+                  }}
+                />
+              </label>
+              <label className="form">
+                Notes for the owner
+                <textarea
+                  value={walk.notes}
+                  onChange={(event) => change({ notes: event.target.value })}
+                  placeholder="How did the walk go?"
+                />
+              </label>
+              <button type="button" className="primary-btn" disabled={busy} onClick={() => void sendReport()}>
+                {walk.reportToken ? 'Share report again' : 'Send report to owner'}
+              </button>
+            </div>
+            {message ? <p className="alert">{message}</p> : null}
+          </section>
+        </>
+      )}
+
       <div className="stack">
-        {walk.status !== 'completed' ? (
-          <button
-            type="button"
-            className="primary-btn"
-            onClick={() => saveWalk({ ...walk, status: 'completed' })}
-          >
-            Mark walk done
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="primary-btn"
-            onClick={() => saveWalk({ ...walk, payment: walk.payment === 'paid' ? 'unpaid' : 'paid' })}
-          >
-            {walk.payment === 'paid' ? 'Mark unpaid' : 'Mark paid'}
-          </button>
-        )}
         {client ? (
-          <button type="button" className="secondary-btn" onClick={() => onOpen({ type: 'client', id: client.id })}>
-            Open client profile
+          <>
+            <button type="button" className="secondary-btn" onClick={() => onOpen({ type: 'client', id: client.id })}>
+              Open client profile
+            </button>
+            <button
+              type="button"
+              className="secondary-btn"
+              onClick={() => onOpen({ type: 'incident-form', clientId: client.id })}
+            >
+              Report an incident
+            </button>
+          </>
+        ) : null}
+        {walk.status === 'scheduled' ? (
+          <button
+            type="button"
+            className="danger-btn"
+            onClick={() => {
+              if (!confirm('Cancel this walk?')) return
+              deleteWalk(walk.id)
+              onClose()
+            }}
+          >
+            Cancel walk
           </button>
         ) : null}
-        <label className="form">
-          Walk notes
-          <textarea
-            value={walk.notes}
-            onChange={(event) => saveWalk({ ...walk, notes: event.target.value })}
-            placeholder="How did the walk go?"
-          />
-        </label>
-        <button
-          type="button"
-          className="danger-btn"
-          onClick={() => {
-            deleteWalk(walk.id)
-            onClose()
-          }}
-        >
-          Cancel walk
-        </button>
       </div>
     </Sheet>
   )

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '../state/store'
 import { BackupPanel } from '../components/BackupPanel'
+import { SecurityPanel } from '../components/SecurityPanel'
 import { Sheet } from '../components/Sheet'
 import type { CurrencyCode, Settings } from '../types'
 
@@ -19,6 +20,7 @@ export function SettingsScreen({
   return (
     <Sheet title="Settings" onClose={onClose}>
       <BackupPanel />
+      <SecurityPanel />
 
       <form
         className="form settings-form"
@@ -63,11 +65,62 @@ export function SettingsScreen({
           />
         </label>
         <label>
+          Bank details shown on invoices
+          <textarea
+            value={settings.paymentDetails}
+            onChange={(event) => setSettings({ ...settings, paymentDetails: event.target.value })}
+            placeholder={'Name on account\nSort code\nAccount number'}
+          />
+        </label>
+        <label>
+          Card payment link (optional)
+          <input
+            type="url"
+            value={settings.paymentLink}
+            onChange={(event) => setSettings({ ...settings, paymentLink: event.target.value.trim() })}
+            placeholder="https://"
+            pattern="https://.*"
+          />
+        </label>
+        <label>
+          Days to pay an invoice
+          <input
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="1"
+            value={settings.invoiceDays}
+            onChange={(event) => setSettings({ ...settings, invoiceDays: Number(event.target.value) })}
+          />
+        </label>
+        <label>
+          Remind me before a walk (minutes, 0 for never)
+          <input
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="5"
+            value={settings.reminderMinutes}
+            onChange={(event) => setSettings({ ...settings, reminderMinutes: Number(event.target.value) })}
+          />
+        </label>
+        <label>
+          Mileage rate per mile
+          <input
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="0.01"
+            value={settings.mileageRate}
+            onChange={(event) => setSettings({ ...settings, mileageRate: Number(event.target.value) })}
+          />
+        </label>
+        <label>
           Customer link address
           <input
             value={settings.publicBaseUrl}
             onChange={(event) => setSettings({ ...settings, publicBaseUrl: event.target.value })}
-            placeholder="https://your-site.com or http://192.168.1.125:5173"
+            placeholder="Leave empty to use this app's address"
           />
         </label>
         <label>

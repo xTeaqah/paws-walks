@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { AppLock } from './components/AppLock'
 import { BottomNav } from './components/BottomNav'
 import { AgreementSendScreen } from './screens/AgreementSendScreen'
 import { AgreementSignScreen } from './screens/AgreementSignScreen'
@@ -9,6 +10,8 @@ import { ClientFormScreen } from './screens/ClientFormScreen'
 import { ClientsScreen } from './screens/ClientsScreen'
 import { ExpenseFormScreen } from './screens/ExpenseFormScreen'
 import { FinanceScreen } from './screens/FinanceScreen'
+import { InvoiceFormScreen, InvoiceScreen } from './screens/InvoiceScreens'
+import { ExportScreen, IncidentFormScreen, MileageFormScreen } from './screens/RecordScreens'
 import { RecurringFormScreen } from './screens/RecurringFormScreen'
 import { ScheduleScreen } from './screens/ScheduleScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
@@ -96,6 +99,20 @@ function AppShell() {
           />
         ) : overlay.type === 'agreement-template' ? (
           <AgreementTemplateScreen onClose={close} />
+        ) : overlay.type === 'invoice-form' ? (
+          <InvoiceFormScreen
+            clientId={overlay.clientId}
+            onClose={close}
+            onCreated={(id) => replace({ type: 'invoice', id })}
+          />
+        ) : overlay.type === 'invoice' ? (
+          <InvoiceScreen id={overlay.id} onClose={close} />
+        ) : overlay.type === 'mileage-form' ? (
+          <MileageFormScreen id={overlay.id} onClose={close} />
+        ) : overlay.type === 'incident-form' ? (
+          <IncidentFormScreen id={overlay.id} clientId={overlay.clientId} onClose={close} />
+        ) : overlay.type === 'export' ? (
+          <ExportScreen onClose={close} />
         ) : (
           <SettingsScreen
             onClose={close}
@@ -118,7 +135,9 @@ function AppShell() {
 export default function App() {
   return (
     <StoreProvider>
-      <AppShell />
+      <AppLock>
+        <AppShell />
+      </AppLock>
     </StoreProvider>
   )
 }

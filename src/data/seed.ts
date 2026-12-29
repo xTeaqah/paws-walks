@@ -1,6 +1,21 @@
 import { addDays, startOfWeek, toISODate } from '../lib/dates'
-import type { AppData, Client, RecurringWalk, Walk } from '../types'
+import type { AppData, Client, RecurringWalk, Settings, Walk } from '../types'
 import { defaultAgreementTemplate } from './agreement'
+
+export const DEFAULT_SETTINGS: Settings = {
+  businessName: 'Wags & Walks',
+  walkerName: '',
+  defaultRate: 22,
+  defaultDuration: 45,
+  currency: 'GBP',
+  publicBaseUrl: '',
+  paymentDetails: '',
+  paymentLink: '',
+  invoiceDays: 14,
+  mileageRate: 0.45,
+  reminderMinutes: 30,
+  timezone: '',
+}
 
 function client(partial: Client): Client {
   return partial
@@ -176,17 +191,13 @@ export function createSeedData(today = new Date()): AppData {
         note: 'Training treats',
       },
     ],
-    settings: {
-      businessName: 'Wags & Walks',
-      walkerName: '',
-      defaultRate: 22,
-      defaultDuration: 45,
-      currency: 'GBP',
-      publicBaseUrl: '',
-    },
+    settings: { ...DEFAULT_SETTINGS },
     agreementTemplate: defaultAgreementTemplate(),
     agreements: [],
     invites: [],
+    invoices: [],
+    mileage: [],
+    incidents: [],
   }
 }
 
@@ -195,15 +206,11 @@ export const emptyData = (): AppData => ({
   walks: [],
   recurring: [],
   expenses: [],
-  settings: {
-    businessName: 'Wags & Walks',
-    walkerName: '',
-    defaultRate: 22,
-    defaultDuration: 45,
-    currency: 'GBP',
-    publicBaseUrl: '',
-  },
+  settings: { ...DEFAULT_SETTINGS },
   agreementTemplate: defaultAgreementTemplate(),
   agreements: [],
   invites: [],
+  invoices: [],
+  mileage: [],
+  incidents: [],
 })

@@ -1,18 +1,24 @@
 import { defaultAgreementTemplate } from '../data/agreement'
 import { brandedBusinessName } from '../data/brand'
-import { createSeedData } from '../data/seed'
+import { DEFAULT_SETTINGS, createSeedData } from '../data/seed'
 import type { AppData } from '../types'
 
 const STORAGE_KEY = 'paws-walks-v2'
 
-function normalize(data: AppData): AppData {
+/** Fills in anything missing from records saved by an older version of the app. */
+export function normalize(data: AppData): AppData {
   return {
     ...data,
     agreementTemplate: data.agreementTemplate ?? defaultAgreementTemplate(),
     agreements: data.agreements ?? [],
     invites: data.invites ?? [],
+    invoices: data.invoices ?? [],
+    mileage: data.mileage ?? [],
+    incidents: data.incidents ?? [],
     settings: {
+      ...DEFAULT_SETTINGS,
       ...data.settings,
+      timezone: data.settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone,
       businessName: brandedBusinessName(data.settings.businessName),
       publicBaseUrl: data.settings.publicBaseUrl ?? '',
     },

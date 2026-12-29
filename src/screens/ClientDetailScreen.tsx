@@ -1,5 +1,16 @@
-import { agreementStatus, clientBalance, dogNames, mapsUrl, signedAgreementFor, telUrl } from '../lib/lookup'
-import { formatDateTime, toISODate } from '../lib/dates'
+import { useState } from 'react'
+import { shareLink } from '../lib/device'
+import {
+  agreementStatus,
+  clientBalance,
+  dogNames,
+  mapsUrl,
+  publicLink,
+  signedAgreementFor,
+  telUrl,
+  walksToInvoice,
+} from '../lib/lookup'
+import { formatDateTime, formatShortDate, toISODate } from '../lib/dates'
 import { formatMoney } from '../lib/money'
 import { sortWalks } from '../lib/schedule'
 import { useStore } from '../state/store'
@@ -16,7 +27,8 @@ export function ClientDetailScreen({
   onClose: () => void
   onOpen: (overlay: Overlay) => void
 }) {
-  const { data, deleteClient } = useStore()
+  const { data, deleteClient, saveClient } = useStore()
+  const [linkCopied, setLinkCopied] = useState(false)
   const client = data.clients.find((item) => item.id === id)
 
   if (!client) {
@@ -27,12 +39,25 @@ export function ClientDetailScreen({
     )
   }
 
+  const today = toISODate(new Date())
   const owed = clientBalance(data, client.id)
-  const walks = sortWalks(
-    data.walks.filter((walk) => walk.clientId === client.id && walk.date <= toISODate(new Date())),
+  const history = sortWalks(
+    data.walks.filter((walk) => walk.clientId === client.id && walk.date <= today),
   ).reverse()
   const status = agreementStatus(data, client.id)
   const signed = signedAgreementFor(data, client.id)
+  const incidents = data.incidents.filter((item) => item.clientId === client.id)
+
+  const sharePortal = async () => {
+    const token = client.portalToken ?? crypto.randomUUID()
+    if (!client.portalToken) saveClient({ ...client, portalToken: token })
+    const result = await shareLink(
+      data.settings.businessName,
+      `See your walks, request changes and find your invoices here:`,
+      publicLink('portal', token, data.settings.publicBaseUrl),
+    )
+    setLinkCopied(result === 'copied')
+  }
 
   return (
     <Sheet
@@ -68,6 +93,40 @@ export function ClientDetailScreen({
           </button>
         </div>
       </article>
+
+      {walksToInvoice(data, client.id).length ? (
+        <button
+          type="button"
+          className="secondary-btn wide gap-below"
+          onClick={() => onOpen({ type: 'invoice-form', clientId: client.id })}
+        >
+          Create invoice
+        </button>
+      ) : null}
+
+      <section className="detail-block">
+        <h3>Customer page</h3>
+        <p className="muted">
+          A private link where {client.name} can see upcoming walks, ask to book, move or cancel, and open invoices and reports.
+        </p>
+        <button type="button" className="secondary-btn" onClick={() => void sharePortal()}>
+          {linkCopied ? 'Link copied' : 'Share customer page'}
+        </button>
+        {client.portalToken ? (
+          <button
+            type="button"
+            className="text-btn"
+            onClick={() => {
+              if (confirm('Turn off this link? Anyone who has it will lose access.')) {
+                saveClient({ ...client, portalToken: undefined })
+                setLinkCopied(false)
+              }
+            }}
+          >
+            Turn off link
+          </button>
+        ) : null}
+      </section>
 
       <section className="detail-block">
         <h3>Service agreement</h3>
@@ -124,6 +183,7 @@ export function ClientDetailScreen({
       <section className="detail-block">
         <h3>Access</h3>
         <p>{client.accessNotes || 'No access notes yet.'}</p>
+        {client.keyHeld ? <p className="note">You hold a key{client.keyLabel ? `: ${client.keyLabel}` : ''}</p> : null}
       </section>
 
       <section className="detail-block">
@@ -146,6 +206,13 @@ export function ClientDetailScreen({
           {dog.medical ? <p className="alert">Medical: {dog.medical}</p> : null}
           {dog.behavior ? <p>Behaviour: {dog.behavior}</p> : null}
           {dog.notes ? <p>{dog.notes}</p> : null}
+          {dog.vaccinationDue ? (
+            <p className={dog.vaccinationDue <= today ? 'alert' : undefined}>
+              Vaccinations {dog.vaccinationDue <= today ? 'were due' : 'due'} {formatShortDate(dog.vaccinationDue)}{' '}
+              {dog.vaccinationDue.slice(0, 4)}
+            </p>
+          ) : null}
+          {dog.microchip ? <p className="muted">Microchip {dog.microchip}</p> : null}
         </section>
       ))}
 
@@ -157,10 +224,38 @@ export function ClientDetailScreen({
       ) : null}
 
       <section className="detail-block">
+        <h3>Incidents</h3>
+        {incidents.length ? (
+          <div className="stack">
+            {incidents.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="list-card flat"
+                onClick={() => onOpen({ type: 'incident-form', id: item.id })}
+              >
+                <strong>{formatShortDate(item.date)}</strong>
+                <span>{item.description}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="muted">Nothing recorded.</p>
+        )}
+        <button
+          type="button"
+          className="secondary-btn"
+          onClick={() => onOpen({ type: 'incident-form', clientId: client.id })}
+        >
+          Report an incident
+        </button>
+      </section>
+
+      <section className="detail-block">
         <h3>Walk history</h3>
         <div className="stack">
-          {walks.length ? (
-            walks.slice(0, 8).map((walk) => (
+          {history.length ? (
+            history.slice(0, 8).map((walk) => (
               <WalkCard key={walk.id} walk={walk} showDate onOpen={(item) => onOpen({ type: 'walk', id: item.id })} />
             ))
           ) : (

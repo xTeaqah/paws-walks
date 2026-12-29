@@ -34,6 +34,10 @@ export function FinanceScreen({
   const outstanding = unpaidWalks.reduce((sum, walk) => sum + walk.price, 0)
   const expenses = data.expenses.filter((expense) => inRange(expense.date))
   const spent = expenses.reduce((sum, expense) => sum + expense.amount, 0)
+  const invoices = [...data.invoices]
+    .filter((invoice) => invoice.status === 'sent' || inRange(invoice.issuedDate))
+    .sort((a, b) => b.number.localeCompare(a.number, undefined, { numeric: true }))
+  const mileage = data.mileage.filter((entry) => inRange(entry.date)).sort((a, b) => b.date.localeCompare(a.date))
   const expected = data.walks
     .filter((walk) => walk.status === 'scheduled' && inRange(walk.date))
     .reduce((sum, walk) => sum + walk.price, 0)
@@ -98,6 +102,68 @@ export function FinanceScreen({
         </p>
         <p className="muted">Still booked: {formatMoney(expected, data.settings.currency)}</p>
       </article>
+
+      <div className="section-head">
+        <h2>Invoices</h2>
+        <button type="button" className="text-btn" onClick={() => onOpen({ type: 'invoice-form' })}>
+          New
+        </button>
+      </div>
+      <div className="stack">
+        {invoices.length ? (
+          invoices.map((invoice) => (
+            <button
+              key={invoice.id}
+              type="button"
+              className="ledger-row"
+              onClick={() => onOpen({ type: 'invoice', id: invoice.id })}
+            >
+              <div>
+                <strong>{invoice.clientName}</strong>
+                <span>
+                  {invoice.number} ·{' '}
+                  {invoice.status === 'paid'
+                    ? 'Paid'
+                    : `${invoice.dueDate < today ? 'Overdue since' : 'Due'} ${formatShortDate(invoice.dueDate)}`}
+                </span>
+              </div>
+              <em className={invoice.status === 'paid' ? 'pos' : 'neg'}>
+                {formatMoney(invoice.total, data.settings.currency)}
+              </em>
+            </button>
+          ))
+        ) : (
+          <p className="muted">Turn finished walks into an invoice you can send as a link.</p>
+        )}
+      </div>
+
+      <div className="section-head">
+        <h2>Mileage and tax</h2>
+        <button type="button" className="text-btn" onClick={() => onOpen({ type: 'mileage-form' })}>
+          Add
+        </button>
+      </div>
+      <div className="stack">
+        {mileage.map((entry) => (
+          <button
+            key={entry.id}
+            type="button"
+            className="ledger-row"
+            onClick={() => onOpen({ type: 'mileage-form', id: entry.id })}
+          >
+            <div>
+              <strong>{entry.miles} miles</strong>
+              <span>
+                {formatShortDate(entry.date)}
+                {entry.note ? ` · ${entry.note}` : ''}
+              </span>
+            </div>
+          </button>
+        ))}
+        <button type="button" className="secondary-btn" onClick={() => onOpen({ type: 'export' })}>
+          Export for tax
+        </button>
+      </div>
 
       <div className="section-head">
         <h2>Unpaid walks</h2>

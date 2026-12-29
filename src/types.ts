@@ -10,6 +10,8 @@ export interface Dog {
   medical: string
   behavior: string
   notes: string
+  vaccinationDue?: string
+  microchip?: string
 }
 
 export interface Client {
@@ -26,6 +28,17 @@ export interface Client {
   rate: number
   notes: string
   dogs: Dog[]
+  keyHeld?: boolean
+  keyLabel?: string
+  /** Opens this customer's own booking page. */
+  portalToken?: string
+}
+
+export interface WalkReport {
+  wee?: boolean
+  poo?: boolean
+  water?: boolean
+  treats?: boolean
 }
 
 export interface Walk {
@@ -39,6 +52,12 @@ export interface Walk {
   payment: PaymentStatus
   notes: string
   recurringId?: string
+  startedAt?: string
+  finishedAt?: string
+  photoIds?: string[]
+  report?: WalkReport
+  /** Set once the report card has been shared. */
+  reportToken?: string
 }
 
 export interface RecurringWalk {
@@ -58,6 +77,53 @@ export interface Expense {
   note: string
 }
 
+export interface InvoiceLine {
+  date: string
+  description: string
+  amount: number
+}
+
+export interface Invoice {
+  id: string
+  number: string
+  token: string
+  clientId: string
+  clientName: string
+  issuedDate: string
+  dueDate: string
+  walkIds: string[]
+  lines: InvoiceLine[]
+  total: number
+  status: 'sent' | 'paid'
+}
+
+export interface MileageEntry {
+  id: string
+  date: string
+  miles: number
+  note: string
+}
+
+export interface Incident {
+  id: string
+  clientId: string
+  date: string
+  description: string
+  action: string
+}
+
+export interface CustomerRequest {
+  id: string
+  clientId: string
+  type: 'book' | 'move' | 'cancel'
+  date: string
+  startTime: string
+  walkId?: string
+  note: string
+  status: 'pending' | 'accepted' | 'declined'
+  createdAt: string
+}
+
 export interface Settings {
   businessName: string
   walkerName: string
@@ -65,6 +131,12 @@ export interface Settings {
   defaultDuration: number
   currency: CurrencyCode
   publicBaseUrl: string
+  paymentDetails: string
+  paymentLink: string
+  invoiceDays: number
+  mileageRate: number
+  reminderMinutes: number
+  timezone: string
 }
 
 export interface AgreementClause {
@@ -129,6 +201,9 @@ export interface AppData {
   agreementTemplate: AgreementTemplate
   agreements: SignedAgreement[]
   invites: AgreementInvite[]
+  invoices: Invoice[]
+  mileage: MileageEntry[]
+  incidents: Incident[]
 }
 
 export type TabId = 'today' | 'schedule' | 'clients' | 'money'
@@ -145,3 +220,8 @@ export type Overlay =
   | { type: 'agreement-send'; clientId: string }
   | { type: 'agreement-view'; clientId: string }
   | { type: 'agreement-template' }
+  | { type: 'invoice-form'; clientId?: string }
+  | { type: 'invoice'; id: string }
+  | { type: 'mileage-form'; id?: string }
+  | { type: 'incident-form'; id?: string; clientId?: string }
+  | { type: 'export' }
