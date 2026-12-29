@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { createSeedData, emptyData } from '../data/seed'
+import { emptyData } from '../data/seed'
 import {
   ApiError,
   choosePassword,
@@ -89,7 +89,6 @@ interface StoreValue {
   signAgreement: (agreement: SignedAgreement) => void
   saveInvite: (invite: AgreementInvite) => void
   mergeSignedAgreements: (agreements: SignedAgreement[]) => void
-  resetSampleData: () => void
   clearAll: () => void
   newClient: () => Client
   newWalk: (partial?: Partial<Walk>) => Walk
@@ -488,7 +487,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         })),
       mergeSignedAgreements: (agreements) =>
         update((current) => mergeSigned(current, agreements)),
-      resetSampleData: () => edit(() => hydrate(createSeedData())),
       clearAll: () => edit(() => emptyData()),
       newClient: () => ({
         id: createId('cl'),

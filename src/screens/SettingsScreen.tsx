@@ -15,7 +15,7 @@ export function SettingsScreen({
   onClose: () => void
   onEditAgreement: () => void
 }) {
-  const { data, updateSettings, resetSampleData, clearAll } = useStore()
+  const { data, updateSettings, clearAll } = useStore()
   const [settings, setSettings] = useState<Settings>(data.settings)
 
   return (
@@ -169,26 +169,14 @@ export function SettingsScreen({
       <section className="detail-block">
         <h3>Data</h3>
         <p className="muted">
-          These replace the records on every linked device.
+          This deletes the records on every signed-in device and cannot be undone.
         </p>
         <div className="stack">
           <button
             type="button"
-            className="secondary-btn"
-            onClick={() => {
-              if (confirm('Replace all your records with the sample week?')) {
-                resetSampleData()
-                onClose()
-              }
-            }}
-          >
-            Restore sample week
-          </button>
-          <button
-            type="button"
             className="danger-btn"
             onClick={() => {
-              if (confirm('Clear all clients, walks, and money records?')) {
+              if (confirm('Delete all clients, walks, and money records on every device? This cannot be undone.')) {
                 clearAll()
                 onClose()
               }
