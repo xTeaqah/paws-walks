@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { addDays, formatDayLabel, formatShortDate, formatTime, greetingForNow, toISODate } from '../lib/dates'
+import { addDays, formatDateRange, formatDayLabel, formatShortDate, formatTime, greetingForNow, toISODate } from '../lib/dates'
 import { clientBalance, dogNames, getClient, mapsUrl, routeUrl, telUrl, vaccinationsDue } from '../lib/lookup'
 import { formatMoney } from '../lib/money'
 import { sortWalks } from '../lib/schedule'
@@ -22,6 +22,7 @@ export function TodayScreen({
   const walks = sortWalks(data.walks.filter((walk) => walk.date === today && walk.status !== 'cancelled'))
   const remaining = walks.filter((walk) => walk.status === 'scheduled')
   const next = remaining[0]
+  const dayOff = data.holidays.find((item) => !item.clientId && item.from <= today && today <= item.to)
   const nextClient = next ? getClient(data, next.clientId) : undefined
   const owed = data.clients.reduce((sum, client) => sum + clientBalance(data, client.id), 0)
   const collectedToday = walks
@@ -162,11 +163,13 @@ export function TodayScreen({
         </article>
       ) : (
         <article className="empty-card">
-          <h2>{walks.length ? 'All walks done' : 'No walks today'}</h2>
+          <h2>{walks.length ? 'All walks done' : dayOff ? 'Enjoy your holiday' : 'No walks today'}</h2>
           <p className="muted">
             {walks.length
               ? 'Nice work. Check Money if anyone still needs to pay.'
-              : 'Add a walk or set up regular weekly visits.'}
+              : dayOff
+                ? `Regular walks are off, ${formatDateRange(dayOff.from, dayOff.to)}.`
+                : 'Add a walk or set up regular weekly visits.'}
           </p>
         </article>
       )}

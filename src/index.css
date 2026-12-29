@@ -690,6 +690,14 @@ label.form {
   color: rgba(244, 239, 230, 0.8);
 }
 
+.day-chip.away:not(.active) {
+  background: #f3eadb;
+}
+
+.holiday-card {
+  background: #f3eadb;
+}
+
 .segmented {
   display: grid;
   grid-template-columns: 1fr 1fr;

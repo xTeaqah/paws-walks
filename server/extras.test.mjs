@@ -29,6 +29,10 @@ const state = {
   ],
   invoices: [{ id: 'i1', number: 'INV-001', token: 'invoice-token-aaaaaaaaaaa', clientId: 'c1', status: 'sent', dueDate: '2020-01-01', issuedDate: '2020-01-01', lines: [], total: 20 }],
   settings: { businessName: 'Wags & Walks', currency: 'GBP', timezone: 'UTC', reminderMinutes: 30 },
+  holidays: [
+    { id: 'h1', from: '2999-05-01', to: '2999-05-07', note: 'PRIVATE trip' },
+    { id: 'h2', clientId: 'c2', from: '2999-06-01', to: '2999-06-02', note: 'PRIVATE' },
+  ],
 }
 
 async function call(method, path, body, { key, headers } = {}) {
@@ -83,6 +87,12 @@ test('requests can be made, answered and are limited to own walks', async () => 
   assert.equal((await call('GET', '/api/requests', null, { key: KEY })).body[0].status, 'accepted')
   const many = await Promise.all(Array.from({ length: 14 }, () => call('POST', url, { type: 'book', date: '2999-03-03', startTime: '10:00' })))
   assert.equal(many.filter((item) => item.status === 200).length, 10)
+})
+
+test('customers see the walker is away and cannot book those days', async () => {
+  const url = `/api/public/portal/${portal}`
+  assert.deepEqual((await call('GET', url)).body.away, [{ from: '2999-05-01', to: '2999-05-07' }])
+  assert.equal((await call('POST', `${url}/request`, { type: 'book', date: '2999-05-07', startTime: '10:00' })).status, 409)
 })
 
 test('photos upload, load and delete', async () => {

@@ -56,6 +56,10 @@ export function formatShortDate(value: string): string {
   })
 }
 
+export function formatDateRange(from: string, to: string): string {
+  return from === to ? formatShortDate(from) : `${formatShortDate(from)} – ${formatShortDate(to)}`
+}
+
 export function formatWeekRange(anchor: Date): string {
   const days = weekDates(anchor)
   const start = days[0]

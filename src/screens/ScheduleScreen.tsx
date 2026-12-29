@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import {
   WEEKDAYS,
   addDays,
+  formatDateRange,
   formatTime,
   formatWeekRange,
   parseISODate,
@@ -14,25 +15,47 @@ import { sortWalks } from '../lib/schedule'
 import { useStore } from '../state/store'
 import { Icon } from '../components/Icon'
 import { WalkCard } from '../components/WalkCard'
-import type { Overlay } from '../types'
+import type { Holiday, Overlay } from '../types'
 
 export function ScheduleScreen({
+  selected,
+  onSelect,
   onOpen,
 }: {
+  selected: string
+  onSelect: (day: string) => void
   onOpen: (overlay: Overlay) => void
 }) {
   const { data } = useStore()
-  const [anchor, setAnchor] = useState(() => new Date())
-  const [selected, setSelected] = useState(() => toISODate(new Date()))
+  const anchor = useMemo(() => parseISODate(selected), [selected])
   const days = useMemo(() => weekDates(anchor), [anchor])
   const selectedWalks = sortWalks(
     data.walks.filter((walk) => walk.date === selected && walk.status !== 'cancelled'),
   )
 
+  const today = toISODate(new Date())
+  const byDate = [...data.holidays].sort((a, b) => a.from.localeCompare(b.from))
+  const selectedHolidays = byDate.filter((item) => item.from <= selected && selected <= item.to)
+  const upcomingHolidays = byDate.filter((item) => item.to >= today)
+  const isMyDayOff = (iso: string) => data.holidays.some((item) => !item.clientId && item.from <= iso && iso <= item.to)
+
+  const holidayCard = (item: Holiday) => (
+    <button
+      key={item.id}
+      type="button"
+      className="list-card holiday-card"
+      onClick={() => onOpen({ type: 'holiday-form', id: item.id })}
+    >
+      <strong>{item.clientId ? `${getClient(data, item.clientId)?.name ?? 'Client'} away` : 'Your holiday'}</strong>
+      <span>
+        {formatDateRange(item.from, item.to)}
+        {item.note ? ` · ${item.note}` : ''}
+      </span>
+    </button>
+  )
+
   const shiftWeek = (amount: number) => {
-    const next = addDays(startOfWeek(anchor), amount * 7)
-    setAnchor(next)
-    setSelected(toISODate(next))
+    onSelect(toISODate(addDays(startOfWeek(anchor), amount * 7)))
   }
 
   return (
@@ -69,12 +92,12 @@ export function ScheduleScreen({
             <button
               key={iso}
               type="button"
-              className={iso === selected ? 'day-chip active' : 'day-chip'}
-              onClick={() => setSelected(iso)}
+              className={`day-chip${isMyDayOff(iso) ? ' away' : ''}${iso === selected ? ' active' : ''}`}
+              onClick={() => onSelect(iso)}
             >
               <span>{WEEKDAYS[day.getDay()]}</span>
               <strong>{day.getDate()}</strong>
-              <em>{count || '·'}</em>
+              <em>{isMyDayOff(iso) ? (count ? `Off · ${count}` : 'Off') : count || '·'}</em>
             </button>
           )
         })}
@@ -91,15 +114,30 @@ export function ScheduleScreen({
       </div>
 
       <div className="stack">
+        {selectedHolidays.map(holidayCard)}
         {selectedWalks.length ? (
           selectedWalks.map((walk) => (
             <WalkCard key={walk.id} walk={walk} onOpen={(item) => onOpen({ type: 'walk', id: item.id })} />
           ))
-        ) : (
+        ) : isMyDayOff(selected) ? null : (
           <article className="empty-card">
             <h2>No walks this day</h2>
             <p className="muted">Add a one-off visit or a regular weekly slot.</p>
           </article>
+        )}
+      </div>
+
+      <div className="section-head">
+        <h2>Holidays</h2>
+        <button type="button" className="text-btn" onClick={() => onOpen({ type: 'holiday-form', date: selected })}>
+          Add
+        </button>
+      </div>
+      <div className="stack">
+        {upcomingHolidays.length ? (
+          upcomingHolidays.map(holidayCard)
+        ) : (
+          <p className="muted">Add your time off, or when a customer is away.</p>
         )}
       </div>
 

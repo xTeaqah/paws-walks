@@ -1,4 +1,5 @@
 import { addDays, toISODate } from './dates'
+import { holidayFor, withoutHolidayWalks } from './holidays'
 import type { AppData, RecurringWalk, Walk } from '../types'
 
 export function ensureRecurringWalks(data: AppData, from: Date, to: Date): AppData {
@@ -7,7 +8,8 @@ export function ensureRecurringWalks(data: AppData, from: Date, to: Date): AppDa
       .filter((walk) => walk.recurringId)
       .map((walk) => `${walk.recurringId}:${walk.date}`),
   )
-  const nextWalks = [...data.walks]
+  const kept = withoutHolidayWalks(data.walks, data.holidays)
+  const nextWalks = [...kept]
   const cursor = new Date(from)
   cursor.setHours(0, 0, 0, 0)
   const end = new Date(to)
@@ -18,14 +20,14 @@ export function ensureRecurringWalks(data: AppData, from: Date, to: Date): AppDa
     for (const item of data.recurring) {
       if (item.weekday !== cursor.getDay()) continue
       const key = `${item.id}:${iso}`
-      if (existing.has(key)) continue
+      if (existing.has(key) || holidayFor(data.holidays, item.clientId, iso)) continue
       nextWalks.push(walkFromRecurring(item, iso))
       existing.add(key)
     }
     cursor.setDate(cursor.getDate() + 1)
   }
 
-  if (nextWalks.length === data.walks.length) return data
+  if (kept === data.walks && nextWalks.length === kept.length) return data
   return { ...data, walks: nextWalks }
 }
 

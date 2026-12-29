@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useStore } from '../state/store'
 import { Sheet } from '../components/Sheet'
+import { formatDateRange } from '../lib/dates'
+import { holidayFor } from '../lib/holidays'
 import type { Walk } from '../types'
 
 export function WalkFormScreen({
@@ -25,6 +27,8 @@ export function WalkFormScreen({
         price: selectedClient?.rate ?? data.settings.defaultRate,
       }),
   )
+
+  const away = holidayFor(data.holidays, walk.clientId, walk.date)
 
   const update = (patch: Partial<Walk>) => setWalk((current) => ({ ...current, ...patch }))
 
@@ -59,6 +63,12 @@ export function WalkFormScreen({
           Date
           <input type="date" value={walk.date} onChange={(event) => update({ date: event.target.value })} />
         </label>
+        {away ? (
+          <p className="alert">
+            {away.clientId ? 'This customer is away' : 'You are on holiday'} {formatDateRange(away.from, away.to)}. You can
+            still book it.
+          </p>
+        ) : null}
         <label>
           Start time
           <input type="time" value={walk.startTime} onChange={(event) => update({ startTime: event.target.value })} />

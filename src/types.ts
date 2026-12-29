@@ -112,6 +112,15 @@ export interface Incident {
   action: string
 }
 
+/** Days away, first and last included. Without a client it is the walker's own holiday. */
+export interface Holiday {
+  id: string
+  clientId?: string
+  from: string
+  to: string
+  note: string
+}
+
 export interface CustomerRequest {
   id: string
   clientId: string
@@ -207,6 +216,7 @@ export interface AppData {
   invoices: Invoice[]
   mileage: MileageEntry[]
   incidents: Incident[]
+  holidays: Holiday[]
 }
 
 export type TabId = 'today' | 'schedule' | 'clients' | 'money'
@@ -228,3 +238,4 @@ export type Overlay =
   | { type: 'mileage-form'; id?: string }
   | { type: 'incident-form'; id?: string; clientId?: string }
   | { type: 'export' }
+  | { type: 'holiday-form'; id?: string; date?: string }

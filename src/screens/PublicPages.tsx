@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { request } from '../lib/api'
 import { photoUrl } from '../lib/device'
-import { formatDayLabel, formatShortDate, formatTime, toISODate } from '../lib/dates'
+import { formatDateRange, formatDayLabel, formatShortDate, formatTime, toISODate } from '../lib/dates'
 import { formatMoney } from '../lib/money'
 import type { CurrencyCode, InvoiceLine, WalkReport } from '../types'
 
@@ -188,6 +188,7 @@ interface PortalPage {
   currency: CurrencyCode
   clientName: string
   dogs: string
+  away?: { from: string; to: string }[]
   walks: PortalWalk[]
   reports: { date: string; token: string }[]
   invoices: { number: string; total: number; dueDate: string; status: 'sent' | 'paid'; token: string }[]
@@ -267,6 +268,12 @@ export function PortalPublic({ token }: { token: string }) {
           <p className="muted">Walks for {page.clientName}</p>
         </div>
       </header>
+      {page.away?.length ? (
+        <p className="note portal-message">
+          <strong>We are away {page.away.map((item) => formatDateRange(item.from, item.to)).join(', ')}.</strong> Regular
+          walks are off on those days.
+        </p>
+      ) : null}
       {message ? <p className="note portal-message">{message}</p> : null}
 
       {form?.type === 'book' ? (

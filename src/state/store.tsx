@@ -60,7 +60,7 @@ export interface PendingLink {
   updatedAt: string | null
 }
 
-type Records = Pick<AppData, 'invoices' | 'mileage' | 'incidents'>
+type Records = Pick<AppData, 'invoices' | 'mileage' | 'incidents' | 'holidays'>
 type RecordKind = keyof Records
 
 interface StoreValue {
@@ -339,6 +339,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           agreements: current.agreements.filter((item) => item.clientId !== id),
           invites: current.invites.filter((item) => item.clientId !== id),
           incidents: current.incidents.filter((item) => item.clientId !== id),
+          holidays: current.holidays.filter((item) => item.clientId !== id),
         })),
       saveWalk: (walk) =>
         update((current) => ({

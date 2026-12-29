@@ -10,7 +10,7 @@ const start = () => ({
   ],
   recurring: [{ id: 'r1', clientId: 'c2' }],
   expenses: [{ id: 'e1', amount: 5 }],
-  agreements: [], invites: [], invoices: [], mileage: [], incidents: [],
+  agreements: [], invites: [], invoices: [], mileage: [], incidents: [], holidays: [],
   settings: { walkerName: '', defaultRate: 20 },
   agreementTemplate: { version: 1, title: 'A', body: '', clauses: [] },
 })

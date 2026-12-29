@@ -358,6 +358,8 @@ export async function createExtras({ store, authorized, send, readBody, sendPush
     }
   }
 
+  const ownHolidays = (data) => (data.holidays ?? []).filter((item) => !item.clientId)
+
   async function publicPage(kind, token) {
     const { data } = await store.loadState()
     const missing = new HttpError(404, 'This link is no longer valid.')
@@ -384,6 +386,10 @@ export async function createExtras({ store, authorized, send, readBody, sendPush
       clientName: client.name,
       dogs: dogNames(client),
       today,
+      away: ownHolidays(data)
+        .filter((item) => item.to >= today)
+        .map(({ from, to }) => ({ from, to }))
+        .sort((a, b) => a.from.localeCompare(b.from)),
       walks: mine
         .filter((walk) => walk.status === 'scheduled' && walk.date >= today)
         .sort(byDate)
@@ -432,6 +438,9 @@ export async function createExtras({ store, authorized, send, readBody, sendPush
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(startTime) || date < today) {
       throw new HttpError(400, 'Please choose a date from today onwards and a time.')
+    }
+    if (type !== 'cancel' && ownHolidays(data).some((item) => item.from <= date && date <= item.to)) {
+      throw new HttpError(409, 'We are away on that day. Please choose another date.')
     }
     const request = {
       id: randomUUID(),

@@ -11,6 +11,7 @@ import { ClientFormScreen } from './screens/ClientFormScreen'
 import { ClientsScreen } from './screens/ClientsScreen'
 import { ExpenseFormScreen } from './screens/ExpenseFormScreen'
 import { FinanceScreen } from './screens/FinanceScreen'
+import { HolidayFormScreen } from './screens/HolidayFormScreen'
 import { InvoiceFormScreen, InvoiceScreen } from './screens/InvoiceScreens'
 import { ExportScreen, IncidentFormScreen, MileageFormScreen } from './screens/RecordScreens'
 import { RecurringFormScreen } from './screens/RecurringFormScreen'
@@ -19,6 +20,7 @@ import { SettingsScreen } from './screens/SettingsScreen'
 import { TodayScreen } from './screens/TodayScreen'
 import { WalkDetailScreen } from './screens/WalkDetailScreen'
 import { WalkFormScreen } from './screens/WalkFormScreen'
+import { toISODate } from './lib/dates'
 import { StoreProvider } from './state/store'
 import type { Overlay, TabId } from './types'
 
@@ -26,6 +28,8 @@ function AppShell() {
   const [tab, setTab] = useState<TabId>('today')
   const [stack, setStack] = useState<Overlay[]>([])
   const overlay = stack[stack.length - 1]
+  // Kept here so the schedule is still on the same day after a form closes. Changing tab goes back to today.
+  const [scheduleDay, setScheduleDay] = useState<string | null>(null)
 
   // Each level keeps its own scroll position: new screens start at the top, Back returns to the same spot.
   const scrollByDepth = useRef<number[]>([])
@@ -46,6 +50,7 @@ function AppShell() {
       return
     }
     scrollByDepth.current[0] = 0
+    setScheduleDay(null)
     setTab(next)
   }
 
@@ -112,6 +117,8 @@ function AppShell() {
           <MileageFormScreen id={overlay.id} onClose={close} />
         ) : overlay.type === 'incident-form' ? (
           <IncidentFormScreen id={overlay.id} clientId={overlay.clientId} onClose={close} />
+        ) : overlay.type === 'holiday-form' ? (
+          <HolidayFormScreen id={overlay.id} date={overlay.date} onClose={close} />
         ) : overlay.type === 'export' ? (
           <ExportScreen onClose={close} />
         ) : (
@@ -123,7 +130,9 @@ function AppShell() {
       ) : (
         <>
           {tab === 'today' ? <TodayScreen onOpen={open} /> : null}
-          {tab === 'schedule' ? <ScheduleScreen onOpen={open} /> : null}
+          {tab === 'schedule' ? (
+            <ScheduleScreen selected={scheduleDay ?? toISODate(new Date())} onSelect={setScheduleDay} onOpen={open} />
+          ) : null}
           {tab === 'clients' ? <ClientsScreen onOpen={open} /> : null}
           {tab === 'money' ? <FinanceScreen onOpen={open} /> : null}
           <BottomNav tab={tab} onChange={changeTab} />
