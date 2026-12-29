@@ -177,7 +177,7 @@ export function createSeedData(today = new Date()): AppData {
       },
     ],
     settings: {
-      businessName: 'Paws Walks',
+      businessName: 'Wags & Walks',
       walkerName: '',
       defaultRate: 22,
       defaultDuration: 45,
@@ -196,7 +196,7 @@ export const emptyData = (): AppData => ({
   recurring: [],
   expenses: [],
   settings: {
-    businessName: 'Paws Walks',
+    businessName: 'Wags & Walks',
     walkerName: '',
     defaultRate: 22,
     defaultDuration: 45,

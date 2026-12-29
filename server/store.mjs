@@ -70,9 +70,9 @@ export async function createStore(dataDir) {
     await migrateFile('config', configPath, { walkerKey: '' })
     await migrateFile('invites', dbPath, { invites: [] })
     await migrateFile('state', statePath, null)
-    console.log('Paws Walks is using Postgres')
+    console.log('Wags & Walks is using Postgres')
   } else {
-    console.log('Paws Walks is using local file storage')
+    console.log('Wags & Walks is using local file storage')
   }
 
   async function readValue(key, path, fallback) {

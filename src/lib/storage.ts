@@ -1,4 +1,5 @@
 import { defaultAgreementTemplate } from '../data/agreement'
+import { brandedBusinessName } from '../data/brand'
 import { createSeedData } from '../data/seed'
 import type { AppData } from '../types'
 
@@ -12,6 +13,7 @@ function normalize(data: AppData): AppData {
     invites: data.invites ?? [],
     settings: {
       ...data.settings,
+      businessName: brandedBusinessName(data.settings.businessName),
       publicBaseUrl: data.settings.publicBaseUrl ?? '',
     },
   }

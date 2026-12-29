@@ -14,8 +14,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Paws Walks',
-        short_name: 'Paws Walks',
+        name: 'Wags & Walks',
+        short_name: 'Wags & Walks',
         description: 'Dog walking schedule, client profiles, and finances.',
         theme_color: '#1F3D32',
         background_color: '#F4EFE6',

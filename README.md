@@ -1,4 +1,4 @@
-# Paws Walks
+# Wags & Walks
 
 A phone-first web app for a dog walking business. It is designed to be added to an iPhone Home Screen and used like an app.
 

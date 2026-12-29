@@ -291,5 +291,5 @@ const server = createServer(async (req, res) => {
 })
 
 server.listen(port, '0.0.0.0', () => {
-  console.log(`Paws Walks server listening on http://0.0.0.0:${port}`)
+  console.log(`Wags & Walks server listening on http://0.0.0.0:${port}`)
 })

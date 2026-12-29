@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { brandedBusinessName } from '../data/brand'
 import { defaultAgreementTemplate } from '../data/agreement'
 import { createSeedData, emptyData } from '../data/seed'
 import { fetchAppState, fetchSignedAgreements, saveAppState } from '../lib/api'
@@ -91,6 +92,7 @@ function hydrate(data: AppData): AppData {
       invites: data.invites ?? [],
       settings: {
         ...data.settings,
+        businessName: brandedBusinessName(data.settings.businessName),
         publicBaseUrl: data.settings.publicBaseUrl ?? '',
       },
     },
