@@ -1,4 +1,4 @@
-import type { PublicInvite, SignedAgreement } from '../types'
+import type { AppData, PublicInvite, SignedAgreement } from '../types'
 
 const KEY_STORAGE = 'paws-walks-sync-key'
 
@@ -54,6 +54,19 @@ export async function createInvite(payload: {
 export async function fetchSignedAgreements(): Promise<SignedAgreement[]> {
   await ensureApiReady()
   return request('/api/signed', {}, true)
+}
+
+export async function fetchAppState(): Promise<{ data: AppData | null; updatedAt: string | null }> {
+  await ensureApiReady()
+  return request('/api/state', {}, true)
+}
+
+export async function saveAppState(data: AppData): Promise<{ data: AppData; updatedAt: string }> {
+  await ensureApiReady()
+  return request('/api/state', {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  }, true)
 }
 
 export async function fetchPublicInvite(token: string): Promise<PublicInvite> {

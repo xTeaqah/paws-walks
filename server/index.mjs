@@ -1,50 +1,21 @@
 import { createServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createStore } from './store.mjs'
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '..')
 const dataDir =
   process.env.DATA_DIR ||
   process.env.RAILWAY_VOLUME_MOUNT_PATH ||
   join(root, 'server-data')
-const dbPath = join(dataDir, 'invites.json')
-const configPath = join(dataDir, 'config.json')
 const distDir = join(root, 'dist')
 const apiOnly = process.env.PAWS_API_ONLY === '1'
 const port = Number(process.env.PORT || (apiOnly ? 8787 : 4173))
-const MAX_BODY = 2_000_000
+const MAX_BODY = 8_000_000
 
-mkdirSync(dataDir, { recursive: true })
-
-function readJson(path, fallback) {
-  try {
-    return JSON.parse(readFileSync(path, 'utf8'))
-  } catch {
-    return fallback
-  }
-}
-
-function writeJson(path, value) {
-  writeFileSync(path, JSON.stringify(value, null, 2))
-}
-
-function loadDb() {
-  return readJson(dbPath, { invites: [] })
-}
-
-function saveDb(db) {
-  writeJson(dbPath, db)
-}
-
-function loadConfig() {
-  return readJson(configPath, { walkerKey: '' })
-}
-
-function saveConfig(config) {
-  writeJson(configPath, config)
-}
+const store = await createStore(dataDir)
 
 function send(res, status, body, headers = {}) {
   const payload = typeof body === 'string' ? body : JSON.stringify(body)
@@ -84,8 +55,8 @@ function readBody(req) {
   })
 }
 
-function walkerAuthorized(req) {
-  const config = loadConfig()
+async function walkerAuthorized(req) {
+  const config = await store.loadConfig()
   const header = req.headers.authorization || ''
   const key = header.startsWith('Bearer ') ? header.slice(7) : ''
   return Boolean(config.walkerKey) && key === config.walkerKey
@@ -102,6 +73,16 @@ function publicInvite(invite) {
     businessName: invite.businessName,
     clientName: invite.clientName,
   }
+}
+
+function isAppData(value) {
+  return Boolean(
+    value &&
+      Array.isArray(value.clients) &&
+      Array.isArray(value.walks) &&
+      value.settings &&
+      typeof value.settings === 'object',
+  )
 }
 
 const MIME = {
@@ -145,9 +126,9 @@ const server = createServer(async (req, res) => {
         send(res, 400, { error: 'A sync key is required.' })
         return
       }
-      const config = loadConfig()
+      const config = await store.loadConfig()
       if (!config.walkerKey) {
-        saveConfig({ walkerKey: key })
+        await store.saveConfig({ walkerKey: key })
         send(res, 200, { ok: true })
         return
       }
@@ -159,8 +140,31 @@ const server = createServer(async (req, res) => {
       return
     }
 
+    if (req.method === 'GET' && url.pathname === '/api/state') {
+      if (!(await walkerAuthorized(req))) {
+        send(res, 401, { error: 'Unauthorized' })
+        return
+      }
+      send(res, 200, await store.loadState())
+      return
+    }
+
+    if (req.method === 'PUT' && url.pathname === '/api/state') {
+      if (!(await walkerAuthorized(req))) {
+        send(res, 401, { error: 'Unauthorized' })
+        return
+      }
+      const body = await readBody(req)
+      if (!isAppData(body)) {
+        send(res, 400, { error: 'App data is missing clients, walks, or settings.' })
+        return
+      }
+      send(res, 200, await store.saveState(body))
+      return
+    }
+
     if (req.method === 'POST' && url.pathname === '/api/invites') {
-      if (!walkerAuthorized(req)) {
+      if (!(await walkerAuthorized(req))) {
         send(res, 401, { error: 'Unauthorized' })
         return
       }
@@ -169,7 +173,7 @@ const server = createServer(async (req, res) => {
         send(res, 400, { error: 'Invite is missing agreement details.' })
         return
       }
-      const db = loadDb()
+      const db = await store.loadInvites()
       db.invites = db.invites.map((invite) =>
         invite.clientId === body.clientId && invite.status === 'pending'
           ? { ...invite, status: 'cancelled' }
@@ -190,17 +194,17 @@ const server = createServer(async (req, res) => {
         clientPhone: body.clientPhone || '',
       }
       db.invites.push(invite)
-      saveDb(db)
+      await store.saveInvites(db)
       send(res, 200, { token: invite.token, createdAt: invite.createdAt })
       return
     }
 
     if (req.method === 'GET' && url.pathname === '/api/signed') {
-      if (!walkerAuthorized(req)) {
+      if (!(await walkerAuthorized(req))) {
         send(res, 401, { error: 'Unauthorized' })
         return
       }
-      const db = loadDb()
+      const db = await store.loadInvites()
       send(
         res,
         200,
@@ -213,7 +217,7 @@ const server = createServer(async (req, res) => {
 
     const publicMatch = url.pathname.match(/^\/api\/invites\/([^/]+)$/)
     if (publicMatch && req.method === 'GET') {
-      const db = loadDb()
+      const db = await store.loadInvites()
       const invite = db.invites.find((item) => item.token === publicMatch[1])
       if (!invite || invite.status === 'cancelled') {
         send(res, 404, { error: 'This signing link is no longer valid.' })
@@ -226,7 +230,7 @@ const server = createServer(async (req, res) => {
     const signMatch = url.pathname.match(/^\/api\/invites\/([^/]+)\/sign$/)
     if (signMatch && req.method === 'POST') {
       const body = await readBody(req)
-      const db = loadDb()
+      const db = await store.loadInvites()
       const invite = db.invites.find((item) => item.token === signMatch[1])
       if (!invite || invite.status === 'cancelled') {
         send(res, 404, { error: 'This signing link is no longer valid.' })
@@ -265,7 +269,7 @@ const server = createServer(async (req, res) => {
       }
       invite.status = 'signed'
       invite.signed = signed
-      saveDb(db)
+      await store.saveInvites(db)
       send(res, 200, { ok: true, signedAt: signed.signedAt })
       return
     }

@@ -124,7 +124,9 @@ export function SettingsScreen({
 
       <section className="detail-block">
         <h3>Data</h3>
-        <p className="muted">Everything is stored on this phone. Clearing Safari data will erase it.</p>
+        <p className="muted">
+          Clients, walks, money, and signed agreements are saved in the business database. This phone keeps a copy so the app still opens if the signal drops.
+        </p>
         <div className="stack">
           <button
             type="button"

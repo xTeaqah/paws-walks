@@ -3,12 +3,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
 import { defaultAgreementTemplate } from '../data/agreement'
 import { createSeedData, emptyData } from '../data/seed'
-import { fetchSignedAgreements } from '../lib/api'
+import { fetchAppState, fetchSignedAgreements, saveAppState } from '../lib/api'
 import { toISODate } from '../lib/dates'
 import { createId } from '../lib/ids'
 import { defaultHorizon, ensureRecurringWalks } from '../lib/schedule'
@@ -100,25 +101,78 @@ function hydrate(data: AppData): AppData {
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<AppData>(() => hydrate(loadData()))
+  const skipRemoteSave = useRef(true)
+  const lastRemoteUpdate = useRef<string | null>(null)
+  const saveTimer = useRef<number | null>(null)
 
   useEffect(() => {
     saveData(data)
+    if (skipRemoteSave.current) return
+    if (saveTimer.current) window.clearTimeout(saveTimer.current)
+    saveTimer.current = window.setTimeout(() => {
+      void saveAppState(data)
+        .then((saved) => {
+          lastRemoteUpdate.current = saved.updatedAt
+        })
+        .catch(() => {
+          // Keep the local copy if the database is briefly unreachable.
+        })
+    }, 400)
+    return () => {
+      if (saveTimer.current) window.clearTimeout(saveTimer.current)
+    }
   }, [data])
 
   useEffect(() => {
     let cancelled = false
 
+    const applyRemote = (remote: AppData, updatedAt: string | null) => {
+      skipRemoteSave.current = true
+      lastRemoteUpdate.current = updatedAt
+      setData(hydrate(remote))
+      window.setTimeout(() => {
+        skipRemoteSave.current = false
+      }, 0)
+    }
+
     const sync = async () => {
       try {
+        const remote = await fetchAppState()
+        if (
+          !cancelled &&
+          remote.data &&
+          remote.updatedAt &&
+          (!lastRemoteUpdate.current || remote.updatedAt > lastRemoteUpdate.current)
+        ) {
+          applyRemote(remote.data, remote.updatedAt)
+        }
         const signed = await fetchSignedAgreements()
-        if (cancelled || !signed.length) return
-        setData((current) => hydrate(mergeSigned(current, signed)))
+        if (!cancelled && signed.length) {
+          setData((current) => hydrate(mergeSigned(current, signed)))
+        }
       } catch {
         // The walker can still use the app offline; sync retries on the next interval.
       }
     }
 
-    void sync()
+    const boot = async () => {
+      try {
+        const remote = await fetchAppState()
+        if (cancelled) return
+        if (remote.data) {
+          applyRemote(remote.data, remote.updatedAt)
+        } else {
+          skipRemoteSave.current = false
+          const saved = await saveAppState(loadData())
+          lastRemoteUpdate.current = saved.updatedAt
+        }
+      } catch {
+        skipRemoteSave.current = false
+      }
+      if (!cancelled) void sync()
+    }
+
+    void boot()
     const timer = window.setInterval(() => {
       void sync()
     }, 8000)
