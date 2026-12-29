@@ -37,6 +37,34 @@ export function saveData(data: AppData): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
 }
 
+const DIRTY_KEY = 'paws-walks-unsaved'
+const SYNCED_KEY = 'paws-walks-synced-at'
+const REPLACED_KEY = 'paws-walks-replaced-copy'
+
+/** True when this device has edits the database has not confirmed. Survives the app being closed. */
+export function hasUnsavedEdits(): boolean {
+  return localStorage.getItem(DIRTY_KEY) === '1'
+}
+
+export function setUnsavedEdits(unsaved: boolean): void {
+  if (unsaved) localStorage.setItem(DIRTY_KEY, '1')
+  else localStorage.removeItem(DIRTY_KEY)
+}
+
+export function getSyncedAt(): string | null {
+  return localStorage.getItem(SYNCED_KEY)
+}
+
+export function setSyncedAt(value: string | null): void {
+  if (value) localStorage.setItem(SYNCED_KEY, value)
+  else localStorage.removeItem(SYNCED_KEY)
+}
+
+/** Keeps the records that lost out when two devices were linked. */
+export function keepReplacedCopy(data: AppData): void {
+  localStorage.setItem(REPLACED_KEY, JSON.stringify(data))
+}
+
 export function clearData(): void {
   localStorage.removeItem(STORAGE_KEY)
 }

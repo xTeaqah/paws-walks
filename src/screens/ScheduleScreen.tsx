@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import {
   WEEKDAYS,
   addDays,
+  formatTime,
   formatWeekRange,
   parseISODate,
   startOfWeek,
@@ -11,6 +12,7 @@ import {
 import { getClient } from '../lib/lookup'
 import { sortWalks } from '../lib/schedule'
 import { useStore } from '../state/store'
+import { Icon } from '../components/Icon'
 import { WalkCard } from '../components/WalkCard'
 import type { Overlay } from '../types'
 
@@ -51,11 +53,11 @@ export function ScheduleScreen({
 
       <div className="week-toolbar">
         <button type="button" className="icon-btn" onClick={() => shiftWeek(-1)} aria-label="Previous week">
-          ‹
+          <Icon name="back" size={22} />
         </button>
         <strong>{formatWeekRange(anchor)}</strong>
         <button type="button" className="icon-btn" onClick={() => shiftWeek(1)} aria-label="Next week">
-          ›
+          <Icon name="forward" size={22} />
         </button>
       </div>
 
@@ -122,7 +124,7 @@ export function ScheduleScreen({
                   onClick={() => onOpen({ type: 'recurring-form', id: item.id })}
                 >
                   <strong>
-                    {WEEKDAYS[item.weekday]} · {item.startTime}
+                    {WEEKDAYS[item.weekday]} · {formatTime(item.startTime)}
                   </strong>
                   <span>
                     {client?.name ?? 'Unknown client'} · {item.durationMin} min

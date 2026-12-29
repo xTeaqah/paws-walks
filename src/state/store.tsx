@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -10,11 +11,27 @@ import {
 import { brandedBusinessName } from '../data/brand'
 import { defaultAgreementTemplate } from '../data/agreement'
 import { createSeedData, emptyData } from '../data/seed'
-import { fetchAppState, fetchSignedAgreements, saveAppState } from '../lib/api'
+import {
+  ApiError,
+  claimPairingCode,
+  fetchAppState,
+  fetchAppStateWithKey,
+  fetchSignedAgreements,
+  saveAppState,
+  setSyncKey,
+} from '../lib/api'
 import { toISODate } from '../lib/dates'
 import { createId } from '../lib/ids'
 import { defaultHorizon, ensureRecurringWalks } from '../lib/schedule'
-import { loadData, saveData } from '../lib/storage'
+import {
+  getSyncedAt,
+  hasUnsavedEdits,
+  keepReplacedCopy,
+  loadData,
+  saveData,
+  setSyncedAt,
+  setUnsavedEdits,
+} from '../lib/storage'
 import type {
   AgreementInvite,
   AgreementTemplate,
@@ -27,8 +44,20 @@ import type {
   Walk,
 } from '../types'
 
+/** `locked` means the database belongs to another device and this one has not been linked. */
+export type SyncStatus = 'checking' | 'saving' | 'saved' | 'offline' | 'locked'
+
+export interface PendingLink {
+  key: string
+  remote: AppData | null
+  updatedAt: string | null
+}
+
 interface StoreValue {
   data: AppData
+  syncStatus: SyncStatus
+  prepareLink: (codeOrKey: string) => Promise<PendingLink>
+  finishLink: (link: PendingLink, keep: 'remote' | 'local') => Promise<void>
   saveClient: (client: Client) => void
   deleteClient: (id: string) => void
   saveWalk: (walk: Walk) => void
@@ -54,7 +83,11 @@ const StoreContext = createContext<StoreValue | null>(null)
 
 function mergeSigned(current: AppData, signed: SignedAgreement[]): AppData {
   const knownClients = new Set(current.clients.map((client) => client.id))
-  const incoming = signed.filter((agreement) => knownClients.has(agreement.clientId))
+  const incoming = signed.filter((agreement) => {
+    if (!knownClients.has(agreement.clientId)) return false
+    const held = current.agreements.find((item) => item.clientId === agreement.clientId)
+    return !held || held.signedAt < agreement.signedAt
+  })
   if (!incoming.length) return current
 
   const agreements = [...current.agreements]
@@ -103,95 +136,119 @@ function hydrate(data: AppData): AppData {
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<AppData>(() => hydrate(loadData()))
-  const skipRemoteSave = useRef(true)
-  const lastRemoteUpdate = useRef<string | null>(null)
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('checking')
+  const latest = useRef(data)
   const saveTimer = useRef<number | null>(null)
 
+  const edit = useCallback((recipe: (current: AppData) => AppData) => {
+    setUnsavedEdits(true)
+    setData(recipe)
+  }, [])
+
+  const applyRemote = useCallback((remote: AppData, updatedAt: string | null) => {
+    setUnsavedEdits(false)
+    setSyncedAt(updatedAt)
+    setData(hydrate(remote))
+  }, [])
+
+  const push = useCallback(async () => {
+    const snapshot = latest.current
+    setSyncStatus('saving')
+    const saved = await saveAppState(snapshot)
+    setSyncedAt(saved.updatedAt)
+    if (latest.current === snapshot) setUnsavedEdits(false)
+    setSyncStatus('saved')
+  }, [])
+
+  const reportFailure = useCallback((error: unknown) => {
+    const refused = error instanceof ApiError && (error.status === 401 || error.status === 403)
+    setSyncStatus(refused ? 'locked' : 'offline')
+  }, [])
+
+  const sync = useCallback(async () => {
+    try {
+      const syncedAt = getSyncedAt()
+      const remote = await fetchAppState()
+      // A save finished while this was loading, so the copy just fetched is already out of date.
+      if (getSyncedAt() !== syncedAt) return
+      if (!remote.data || (hasUnsavedEdits() && syncedAt)) {
+        await push()
+      } else if (remote.updatedAt !== syncedAt) {
+        applyRemote(remote.data, remote.updatedAt)
+      }
+      const signed = await fetchSignedAgreements()
+      if (mergeSigned(latest.current, signed) !== latest.current) {
+        edit((current) => hydrate(mergeSigned(current, signed)))
+      }
+      setSyncStatus('saved')
+    } catch (error) {
+      reportFailure(error)
+    }
+  }, [applyRemote, edit, push, reportFailure])
+
   useEffect(() => {
+    latest.current = data
     saveData(data)
-    if (skipRemoteSave.current) return
-    if (saveTimer.current) window.clearTimeout(saveTimer.current)
+    if (!hasUnsavedEdits()) return
     saveTimer.current = window.setTimeout(() => {
-      void saveAppState(data)
-        .then((saved) => {
-          lastRemoteUpdate.current = saved.updatedAt
-        })
-        .catch(() => {
-          // Keep the local copy if the database is briefly unreachable.
-        })
+      push().catch(reportFailure)
     }, 400)
     return () => {
       if (saveTimer.current) window.clearTimeout(saveTimer.current)
     }
-  }, [data])
+  }, [data, push, reportFailure])
 
   useEffect(() => {
-    let cancelled = false
-
-    const applyRemote = (remote: AppData, updatedAt: string | null) => {
-      skipRemoteSave.current = true
-      lastRemoteUpdate.current = updatedAt
-      setData(hydrate(remote))
-      window.setTimeout(() => {
-        skipRemoteSave.current = false
-      }, 0)
+    const syncWhenVisible = () => {
+      if (document.visibilityState === 'visible') void sync()
     }
-
-    const sync = async () => {
-      try {
-        const remote = await fetchAppState()
-        if (
-          !cancelled &&
-          remote.data &&
-          remote.updatedAt &&
-          (!lastRemoteUpdate.current || remote.updatedAt > lastRemoteUpdate.current)
-        ) {
-          applyRemote(remote.data, remote.updatedAt)
-        }
-        const signed = await fetchSignedAgreements()
-        if (!cancelled && signed.length) {
-          setData((current) => hydrate(mergeSigned(current, signed)))
-        }
-      } catch {
-        // The walker can still use the app offline; sync retries on the next interval.
-      }
-    }
-
-    const boot = async () => {
-      try {
-        const remote = await fetchAppState()
-        if (cancelled) return
-        if (remote.data) {
-          applyRemote(remote.data, remote.updatedAt)
-        } else {
-          skipRemoteSave.current = false
-          const saved = await saveAppState(loadData())
-          lastRemoteUpdate.current = saved.updatedAt
-        }
-      } catch {
-        skipRemoteSave.current = false
-      }
-      if (!cancelled) void sync()
-    }
-
-    void boot()
-    const timer = window.setInterval(() => {
-      void sync()
-    }, 8000)
-
+    syncWhenVisible()
+    const timer = window.setInterval(syncWhenVisible, 8000)
+    document.addEventListener('visibilitychange', syncWhenVisible)
+    window.addEventListener('online', syncWhenVisible)
     return () => {
-      cancelled = true
       window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', syncWhenVisible)
+      window.removeEventListener('online', syncWhenVisible)
     }
+  }, [sync])
+
+  const prepareLink = useCallback(async (codeOrKey: string): Promise<PendingLink> => {
+    const entered = codeOrKey.trim()
+    const digits = entered.replace(/\s/g, '')
+    const key = /^\d{6}$/.test(digits) ? await claimPairingCode(digits) : entered
+    const remote = await fetchAppStateWithKey(key)
+    return { key, remote: remote.data, updatedAt: remote.updatedAt }
   }, [])
+
+  const finishLink = useCallback(
+    async (link: PendingLink, keep: 'remote' | 'local') => {
+      if (keep === 'remote' && link.remote) {
+        keepReplacedCopy(latest.current)
+        setSyncKey(link.key)
+        applyRemote(link.remote, link.updatedAt)
+        setSyncStatus('saved')
+        return
+      }
+      if (link.remote) keepReplacedCopy(link.remote)
+      setSyncKey(link.key)
+      setSyncedAt(link.updatedAt)
+      setUnsavedEdits(true)
+      await push()
+    },
+    [applyRemote, push],
+  )
 
   const value = useMemo<StoreValue>(() => {
     const update = (recipe: (current: AppData) => AppData) => {
-      setData((current) => hydrate(recipe(current)))
+      edit((current) => hydrate(recipe(current)))
     }
 
     return {
       data,
+      syncStatus,
+      prepareLink,
+      finishLink,
       saveClient: (client) =>
         update((current) => ({
           ...current,
@@ -295,8 +352,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         })),
       mergeSignedAgreements: (agreements) =>
         update((current) => mergeSigned(current, agreements)),
-      resetSampleData: () => setData(hydrate(createSeedData())),
-      clearAll: () => setData(emptyData()),
+      resetSampleData: () => edit(() => hydrate(createSeedData())),
+      clearAll: () => edit(() => emptyData()),
       newClient: () => ({
         id: createId('cl'),
         name: '',
@@ -349,7 +406,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         price: data.settings.defaultRate,
       }),
     }
-  }, [data])
+  }, [data, edit, finishLink, prepareLink, syncStatus])
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }

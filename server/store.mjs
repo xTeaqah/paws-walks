@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import pg from 'pg'
 
@@ -85,7 +85,7 @@ export async function createStore(dataDir) {
   async function writeValue(key, path, value) {
     if (!pool) {
       writeJson(path, value)
-      return new Date().toISOString()
+      return statSync(path).mtime.toISOString()
     }
     const result = await pool.query(
       `INSERT INTO app_kv (key, value, updated_at)
@@ -115,7 +115,7 @@ export async function createStore(dataDir) {
     async loadState() {
       if (!pool) {
         const data = readJson(statePath, null)
-        return { data, updatedAt: data ? new Date().toISOString() : null }
+        return { data, updatedAt: data ? statSync(statePath).mtime.toISOString() : null }
       }
       const result = await pool.query('SELECT value, updated_at FROM app_kv WHERE key = $1', ['state'])
       if (!result.rowCount || result.rows[0].value == null) {

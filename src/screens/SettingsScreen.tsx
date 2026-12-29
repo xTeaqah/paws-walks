@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { getSyncKey, setSyncKey } from '../lib/api'
 import { useStore } from '../state/store'
+import { BackupPanel } from '../components/BackupPanel'
 import { Sheet } from '../components/Sheet'
 import type { CurrencyCode, Settings } from '../types'
 
@@ -15,12 +15,13 @@ export function SettingsScreen({
 }) {
   const { data, updateSettings, resetSampleData, clearAll } = useStore()
   const [settings, setSettings] = useState<Settings>(data.settings)
-  const [syncKey, setSyncKeyState] = useState(getSyncKey())
 
   return (
     <Sheet title="Settings" onClose={onClose}>
+      <BackupPanel />
+
       <form
-        className="form"
+        className="form settings-form"
         onSubmit={(event) => {
           event.preventDefault()
           updateSettings(settings)
@@ -101,39 +102,19 @@ export function SettingsScreen({
       </section>
 
       <section className="detail-block">
-        <h3>Sync key</h3>
-        <p className="muted">
-          This key lets the app collect signed agreements from customer links. Keep it private.
-        </p>
-        <form
-          className="form"
-          onSubmit={(event) => {
-            event.preventDefault()
-            setSyncKey(syncKey)
-          }}
-        >
-          <label>
-            Sync key
-            <input value={syncKey} onChange={(event) => setSyncKeyState(event.target.value)} />
-          </label>
-          <button type="submit" className="secondary-btn">
-            Save sync key
-          </button>
-        </form>
-      </section>
-
-      <section className="detail-block">
         <h3>Data</h3>
         <p className="muted">
-          Clients, walks, money, and signed agreements are saved in the business database. This phone keeps a copy so the app still opens if the signal drops.
+          These replace the records on every linked device.
         </p>
         <div className="stack">
           <button
             type="button"
             className="secondary-btn"
             onClick={() => {
-              resetSampleData()
-              onClose()
+              if (confirm('Replace all your records with the sample week?')) {
+                resetSampleData()
+                onClose()
+              }
             }}
           >
             Restore sample week

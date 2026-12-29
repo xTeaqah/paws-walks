@@ -82,6 +82,10 @@ export function formatTime(value: string): string {
   })
 }
 
+export function formatDateTime(value: string): string {
+  return new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+}
+
 export function greetingForNow(date = new Date()): string {
   const hour = date.getHours()
   if (hour < 12) return 'Good morning'

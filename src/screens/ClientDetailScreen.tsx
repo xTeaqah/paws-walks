@@ -1,4 +1,5 @@
 import { agreementStatus, clientBalance, dogNames, mapsUrl, signedAgreementFor, telUrl } from '../lib/lookup'
+import { formatDateTime, toISODate } from '../lib/dates'
 import { formatMoney } from '../lib/money'
 import { sortWalks } from '../lib/schedule'
 import { useStore } from '../state/store'
@@ -27,7 +28,9 @@ export function ClientDetailScreen({
   }
 
   const owed = clientBalance(data, client.id)
-  const walks = sortWalks(data.walks.filter((walk) => walk.clientId === client.id)).reverse()
+  const walks = sortWalks(
+    data.walks.filter((walk) => walk.clientId === client.id && walk.date <= toISODate(new Date())),
+  ).reverse()
   const status = agreementStatus(data, client.id)
   const signed = signedAgreementFor(data, client.id)
 
@@ -71,7 +74,7 @@ export function ClientDetailScreen({
         {status === 'signed' && signed ? (
           <>
             <p>Signed by {signed.signerName}</p>
-            <p className="muted">{new Date(signed.signedAt).toLocaleString()}</p>
+            <p className="muted">{formatDateTime(signed.signedAt)}</p>
             <button
               type="button"
               className="secondary-btn"
@@ -141,7 +144,7 @@ export function ClientDetailScreen({
             {dog.name || 'Dog'} {dog.breed ? `· ${dog.breed}` : ''} {dog.age ? `· ${dog.age}` : ''}
           </h3>
           {dog.medical ? <p className="alert">Medical: {dog.medical}</p> : null}
-          {dog.behavior ? <p>Behavior: {dog.behavior}</p> : null}
+          {dog.behavior ? <p>Behaviour: {dog.behavior}</p> : null}
           {dog.notes ? <p>{dog.notes}</p> : null}
         </section>
       ))}
@@ -158,7 +161,7 @@ export function ClientDetailScreen({
         <div className="stack">
           {walks.length ? (
             walks.slice(0, 8).map((walk) => (
-              <WalkCard key={walk.id} walk={walk} onOpen={(item) => onOpen({ type: 'walk', id: item.id })} />
+              <WalkCard key={walk.id} walk={walk} showDate onOpen={(item) => onOpen({ type: 'walk', id: item.id })} />
             ))
           ) : (
             <p className="muted">No walks yet.</p>

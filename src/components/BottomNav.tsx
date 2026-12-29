@@ -1,10 +1,11 @@
 import type { TabId } from '../types'
+import { Icon } from './Icon'
 
-const TABS: { id: TabId; label: string; icon: string }[] = [
-  { id: 'today', label: 'Today', icon: '☀' },
-  { id: 'schedule', label: 'Schedule', icon: '▦' },
-  { id: 'clients', label: 'Clients', icon: '☺' },
-  { id: 'money', label: 'Money', icon: '◈' },
+const TABS: { id: TabId; label: string }[] = [
+  { id: 'today', label: 'Today' },
+  { id: 'schedule', label: 'Schedule' },
+  { id: 'clients', label: 'Clients' },
+  { id: 'money', label: 'Money' },
 ]
 
 export function BottomNav({
@@ -21,11 +22,10 @@ export function BottomNav({
           key={item.id}
           type="button"
           className={tab === item.id ? 'nav-item active' : 'nav-item'}
+          aria-current={tab === item.id ? 'page' : undefined}
           onClick={() => onChange(item.id)}
         >
-          <span className="nav-icon" aria-hidden="true">
-            {item.icon}
-          </span>
+          <Icon name={item.id} />
           {item.label}
         </button>
       ))}

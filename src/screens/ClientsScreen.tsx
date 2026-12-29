@@ -62,19 +62,21 @@ export function ClientsScreen({
               >
                 <strong>{client.name}</strong>
                 <span>{dogNames(client)}</span>
-                <span className="muted">{client.address || 'No address yet'}</span>
-                <em className={status === 'signed' ? 'signed' : 'owed'}>
-                  {status === 'signed'
-                    ? 'Agreement signed'
-                    : status === 'pending'
-                      ? 'Waiting for signature'
-                      : status === 'update'
-                        ? 'Agreement needs updating'
-                        : 'Agreement unsigned'}
-                </em>
-                {owed > 0 ? (
-                  <em className="owed">{formatMoney(owed, data.settings.currency)} owed</em>
-                ) : null}
+                <span>{client.address || 'No address yet'}</span>
+                <div className="tag-row">
+                  <em className={status === 'signed' ? 'signed' : 'owed'}>
+                    {status === 'signed'
+                      ? 'Agreement signed'
+                      : status === 'pending'
+                        ? 'Waiting for signature'
+                        : status === 'update'
+                          ? 'Agreement needs updating'
+                          : 'Agreement unsigned'}
+                  </em>
+                  {owed > 0 ? (
+                    <em className="owed">{formatMoney(owed, data.settings.currency)} owed</em>
+                  ) : null}
+                </div>
               </button>
             )
           })

@@ -17,7 +17,7 @@ export default defineConfig({
         name: 'Wags & Walks',
         short_name: 'Wags & Walks',
         description: 'Dog walking schedule, client profiles, and finances.',
-        theme_color: '#1F3D32',
+        theme_color: '#F4EFE6',
         background_color: '#F4EFE6',
         display: 'standalone',
         orientation: 'portrait',

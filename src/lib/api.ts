@@ -14,6 +14,15 @@ export function setSyncKey(key: string): void {
   localStorage.setItem(KEY_STORAGE, key.trim())
 }
 
+export class ApiError extends Error {
+  status: number
+
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+}
+
 async function request<T>(path: string, init: RequestInit = {}, auth = false): Promise<T> {
   const headers = new Headers(init.headers)
   headers.set('Content-Type', 'application/json')
@@ -21,7 +30,7 @@ async function request<T>(path: string, init: RequestInit = {}, auth = false): P
   const response = await fetch(path, { ...init, headers })
   const payload = await response.json().catch(() => ({}))
   if (!response.ok) {
-    throw new Error(payload.error || 'Request failed')
+    throw new ApiError(payload.error || 'Request failed', response.status)
   }
   return payload as T
 }
@@ -59,6 +68,26 @@ export async function fetchSignedAgreements(): Promise<SignedAgreement[]> {
 export async function fetchAppState(): Promise<{ data: AppData | null; updatedAt: string | null }> {
   await ensureApiReady()
   return request('/api/state', {}, true)
+}
+
+export async function createPairingCode(): Promise<{ code: string; minutes: number }> {
+  await ensureApiReady()
+  return request('/api/pair', { method: 'POST' }, true)
+}
+
+export async function claimPairingCode(code: string): Promise<string> {
+  const result = await request<{ key: string }>('/api/pair/claim', {
+    method: 'POST',
+    body: JSON.stringify({ code }),
+  })
+  return result.key
+}
+
+/** Reads the saved records with a key this device has not adopted yet. */
+export async function fetchAppStateWithKey(
+  key: string,
+): Promise<{ data: AppData | null; updatedAt: string | null }> {
+  return request('/api/state', { headers: { Authorization: `Bearer ${key}` } })
 }
 
 export async function saveAppState(data: AppData): Promise<{ data: AppData; updatedAt: string }> {

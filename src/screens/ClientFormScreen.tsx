@@ -140,7 +140,7 @@ export function ClientFormScreen({
               <textarea value={dog.medical} onChange={(event) => updateDog(dog.id, { medical: event.target.value })} />
             </label>
             <label>
-              Behavior
+              Behaviour
               <textarea value={dog.behavior} onChange={(event) => updateDog(dog.id, { behavior: event.target.value })} />
             </label>
           </fieldset>

@@ -6,9 +6,11 @@ import type { Walk } from '../types'
 
 export function WalkCard({
   walk,
+  showDate = false,
   onOpen,
 }: {
   walk: Walk
+  showDate?: boolean
   onOpen: (walk: Walk) => void
 }) {
   const { data } = useStore()
@@ -31,9 +33,9 @@ export function WalkCard({
       <div className="walk-body">
         <strong>{dogNames(client)}</strong>
         <span>
-          {formatShortDate(walk.date)} · {client?.name ?? 'Unknown client'}
+          {showDate ? formatShortDate(walk.date) : (client?.name ?? 'Unknown client')}
         </span>
-        <span className="muted">{client?.address}</span>
+        {client?.address && !showDate ? <span>{client.address}</span> : null}
       </div>
       <div className="walk-price">{formatMoney(walk.price, data.settings.currency)}</div>
     </button>

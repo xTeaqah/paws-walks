@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import { randomUUID } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -15,7 +15,13 @@ const apiOnly = process.env.PAWS_API_ONLY === '1'
 const port = Number(process.env.PORT || (apiOnly ? 8787 : 4173))
 const MAX_BODY = 8_000_000
 
+const PAIRING_MINUTES = 10
+const PAIRING_ATTEMPTS = 5
+
 const store = await createStore(dataDir)
+
+// One short-lived code at a time, used to link a second device to the same records.
+let pairing = null
 
 function send(res, status, body, headers = {}) {
   const payload = typeof body === 'string' ? body : JSON.stringify(body)
@@ -137,6 +143,34 @@ const server = createServer(async (req, res) => {
         return
       }
       send(res, 200, { ok: true })
+      return
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/pair') {
+      if (!(await walkerAuthorized(req))) {
+        send(res, 401, { error: 'Unauthorized' })
+        return
+      }
+      pairing = {
+        code: String(randomInt(0, 1_000_000)).padStart(6, '0'),
+        expiresAt: Date.now() + PAIRING_MINUTES * 60_000,
+        attemptsLeft: PAIRING_ATTEMPTS,
+      }
+      send(res, 200, { code: pairing.code, minutes: PAIRING_MINUTES })
+      return
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/pair/claim') {
+      const body = await readBody(req)
+      if (pairing && (pairing.expiresAt < Date.now() || pairing.attemptsLeft <= 0)) pairing = null
+      if (!pairing || String(body.code || '') !== pairing.code) {
+        if (pairing) pairing.attemptsLeft -= 1
+        send(res, 403, { error: 'That code is wrong or has expired. Get a new one and try again.' })
+        return
+      }
+      pairing = null
+      const config = await store.loadConfig()
+      send(res, 200, { key: config.walkerKey })
       return
     }
 

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { addDays, monthKey, startOfWeek, toISODate } from '../lib/dates'
+import { addDays, formatShortDate, monthKey, startOfWeek, toISODate } from '../lib/dates'
 import { getClient } from '../lib/lookup'
 import { formatMoney } from '../lib/money'
 import { sortWalks } from '../lib/schedule'
@@ -106,10 +106,12 @@ export function FinanceScreen({
         {unpaidWalks.length ? (
           unpaidWalks.map((walk) => (
             <article key={walk.id} className="list-card static">
-              <strong>{getClient(data, walk.clientId)?.name ?? 'Walk'}</strong>
-              <span>
-                {walk.date} · {formatMoney(walk.price, data.settings.currency)}
-              </span>
+              <div>
+                <strong>{getClient(data, walk.clientId)?.name ?? 'Walk'}</strong>
+                <span>
+                  {formatShortDate(walk.date)} · {formatMoney(walk.price, data.settings.currency)}
+                </span>
+              </div>
               <button
                 type="button"
                 className="secondary-btn"
@@ -134,7 +136,7 @@ export function FinanceScreen({
               <div>
                 <strong>{entry.label}</strong>
                 <span>
-                  {entry.date} · {entry.kind}
+                  {formatShortDate(entry.date)} · {entry.kind}
                 </span>
               </div>
               <em className={entry.amount < 0 ? 'neg' : 'pos'}>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { BottomNav } from './components/BottomNav'
 import { AgreementSendScreen } from './screens/AgreementSendScreen'
 import { AgreementSignScreen } from './screens/AgreementSignScreen'
@@ -23,9 +23,31 @@ function AppShell() {
   const [stack, setStack] = useState<Overlay[]>([])
   const overlay = stack[stack.length - 1]
 
-  const open = (next: Overlay) => setStack((current) => [...current, next])
+  // Each level keeps its own scroll position: new screens start at the top, Back returns to the same spot.
+  const scrollByDepth = useRef<number[]>([])
+
+  const open = (next: Overlay) => {
+    scrollByDepth.current[stack.length] = window.scrollY
+    scrollByDepth.current[stack.length + 1] = 0
+    setStack((current) => [...current, next])
+  }
   const close = () => setStack((current) => current.slice(0, -1))
-  const replace = (next: Overlay) => setStack((current) => [...current.slice(0, -1), next])
+  const replace = (next: Overlay) => {
+    scrollByDepth.current[stack.length] = 0
+    setStack((current) => [...current.slice(0, -1), next])
+  }
+  const changeTab = (next: TabId) => {
+    if (next === tab) {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+    scrollByDepth.current[0] = 0
+    setTab(next)
+  }
+
+  useLayoutEffect(() => {
+    window.scrollTo(0, scrollByDepth.current[stack.length] ?? 0)
+  }, [stack, tab])
 
   return (
     <div className="app-shell">
@@ -86,7 +108,7 @@ function AppShell() {
           {tab === 'schedule' ? <ScheduleScreen onOpen={open} /> : null}
           {tab === 'clients' ? <ClientsScreen onOpen={open} /> : null}
           {tab === 'money' ? <FinanceScreen onOpen={open} /> : null}
-          <BottomNav tab={tab} onChange={setTab} />
+          <BottomNav tab={tab} onChange={changeTab} />
         </>
       )}
     </div>

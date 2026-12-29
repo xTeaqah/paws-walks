@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Icon } from './Icon'
 
 export function Sheet({
   title,
@@ -14,7 +15,8 @@ export function Sheet({
   return (
     <div className="sheet">
       <header className="sheet-header">
-        <button type="button" className="text-btn" onClick={onClose}>
+        <button type="button" className="text-btn back-btn" onClick={onClose}>
+          <Icon name="back" size={22} />
           Back
         </button>
         <h1>{title}</h1>

@@ -3,6 +3,7 @@ import { clientBalance, dogNames, getClient, mapsUrl, telUrl } from '../lib/look
 import { formatMoney } from '../lib/money'
 import { sortWalks } from '../lib/schedule'
 import { useStore } from '../state/store'
+import { Icon } from '../components/Icon'
 import { WalkCard } from '../components/WalkCard'
 import type { Overlay, Walk } from '../types'
 
@@ -11,7 +12,7 @@ export function TodayScreen({
 }: {
   onOpen: (overlay: Overlay) => void
 }) {
-  const { data, saveWalk } = useStore()
+  const { data, saveWalk, syncStatus } = useStore()
   const today = toISODate(new Date())
   const walks = sortWalks(data.walks.filter((walk) => walk.date === today && walk.status !== 'cancelled'))
   const remaining = walks.filter((walk) => walk.status === 'scheduled')
@@ -34,10 +35,21 @@ export function TodayScreen({
           <h1>{data.settings.businessName}</h1>
           <p className="muted">{formatDayLabel(today)}</p>
         </div>
-        <button type="button" className="icon-btn" onClick={() => onOpen({ type: 'settings' })}>
-          •••
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="Settings"
+          onClick={() => onOpen({ type: 'settings' })}
+        >
+          <Icon name="settings" size={22} />
         </button>
       </header>
+
+      {syncStatus === 'locked' ? (
+        <button type="button" className="alert sync-banner" onClick={() => onOpen({ type: 'settings' })}>
+          <strong>This device is not backed up.</strong> Tap to link it to your saved records.
+        </button>
+      ) : null}
 
       <div className="stat-row">
         <article className="stat-card">
