@@ -1,10 +1,34 @@
-import type { AppData, VisitType, Walk } from '../types'
+import type { AppData, Client, VisitType, Walk } from '../types'
 
 type Visit = { visitType?: VisitType }
 
 export const isDropIn = (visit?: Visit): boolean => visit?.visitType === 'dropin'
-export const visitWord = (visit?: Visit): string => (isDropIn(visit) ? 'drop-in' : 'walk')
-export const visitTitle = (visit?: Visit): string => (isDropIn(visit) ? 'Drop-in' : 'Walk')
+export const isMeet = (visit?: Visit): boolean => visit?.visitType === 'meet'
+export const visitWord = (visit?: Visit): string =>
+  isMeet(visit) ? 'meet and greet' : isDropIn(visit) ? 'drop-in' : 'walk'
+export const visitTitle = (visit?: Visit): string =>
+  isMeet(visit) ? 'Meet and greet' : isDropIn(visit) ? 'Drop-in' : 'Walk'
+
+/** Finished and still to be paid for. Free visits never are. */
+export const isOwed = (walk: Walk): boolean =>
+  walk.status === 'completed' && walk.payment === 'unpaid' && walk.price > 0
+
+export type Visitor = Pick<Client, 'name' | 'phone' | 'address'> &
+  Partial<Pick<Client, 'accessNotes' | 'keyHeld' | 'keyLabel'>> & { dogs: { name: string; medical?: string }[] }
+
+/** Who a visit is for: a saved client, or the details typed in for someone new. */
+export function whoFor(data: Pick<AppData, 'clients'>, walk: Walk): Visitor | undefined {
+  if (!walk.guest) return data.clients.find((client) => client.id === walk.clientId)
+  const { name, phone, address, dogs } = walk.guest
+  return { name, phone, address, dogs: [{ name: dogs || 'New dog' }] }
+}
+
+/** Splits "Rex, Bella and Max" into separate names. */
+export const splitDogNames = (dogs: string): string[] =>
+  dogs
+    .split(/,|&|\band\b/i)
+    .map((name) => name.trim())
+    .filter(Boolean)
 
 const isUpcoming = (walk: Walk, today: string): boolean =>
   walk.status === 'scheduled' && !walk.startedAt && walk.date >= today
@@ -12,7 +36,7 @@ const isUpcoming = (walk: Walk, today: string): boolean =>
 /** Upcoming visits that would change if this client switched to the given type. */
 export function visitsToSwitch(data: AppData, clientId: string, visitType: VisitType | undefined, today: string): Walk[] {
   return data.walks.filter(
-    (walk) => walk.clientId === clientId && walk.visitType !== visitType && isUpcoming(walk, today),
+    (walk) => walk.clientId === clientId && !isMeet(walk) && walk.visitType !== visitType && isUpcoming(walk, today),
   )
 }
 

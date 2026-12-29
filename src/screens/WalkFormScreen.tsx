@@ -4,70 +4,146 @@ import { Sheet } from '../components/Sheet'
 import { VisitTypeField } from '../components/VisitTypeField'
 import { formatDateRange } from '../lib/dates'
 import { holidayFor } from '../lib/holidays'
-import type { Walk } from '../types'
+import { getClient } from '../lib/lookup'
+import { isMeet, visitWord } from '../lib/visits'
+import type { Guest, VisitType, Walk } from '../types'
+
+const NEW_GUEST: Guest = { name: '', dogs: '', phone: '', address: '' }
 
 export function WalkFormScreen({
   id,
   date,
   clientId,
+  meet = false,
   onClose,
 }: {
   id?: string
   date?: string
   clientId?: string
+  meet?: boolean
   onClose: () => void
 }) {
   const { data, newWalk, saveWalk } = useStore()
   const existing = data.walks.find((walk) => walk.id === id)
-  const selectedClient = data.clients.find((client) => client.id === (existing?.clientId ?? clientId))
-  const [walk, setWalk] = useState<Walk>(
-    existing ??
-      newWalk({
-        date,
-        clientId: clientId ?? data.clients[0]?.id,
-        price: selectedClient?.rate ?? data.settings.defaultRate,
-      }),
-  )
+  const firstClient = data.clients[0]
+  const [walk, setWalk] = useState<Walk>(() => {
+    if (existing) return existing
+    const client = getClient(data, clientId ?? firstClient?.id ?? '')
+    const visit = newWalk({ date, clientId: client?.id, price: client?.rate })
+    // A meet and greet is usually with someone who is not a client yet.
+    if (meet) return { ...visit, visitType: 'meet', price: 0, clientId: '', guest: NEW_GUEST }
+    return client ? visit : { ...visit, guest: NEW_GUEST }
+  })
 
   const away = holidayFor(data.holidays, walk.clientId, walk.date)
 
   const update = (patch: Partial<Walk>) => setWalk((current) => ({ ...current, ...patch }))
+  const updateGuest = (patch: Partial<Guest>) =>
+    setWalk((current) => ({ ...current, guest: { ...(current.guest ?? NEW_GUEST), ...patch } }))
+
+  const chooseClient = (nextId: string) => {
+    const client = getClient(data, nextId)
+    update({
+      clientId: nextId,
+      guest: undefined,
+      ...(isMeet(walk) ? {} : { price: client?.rate ?? walk.price, visitType: client?.visitType }),
+    })
+  }
+
+  const chooseType = (visitType: VisitType | undefined) => {
+    const usualPrice = getClient(data, walk.clientId)?.rate ?? data.settings.defaultRate
+    update({
+      visitType,
+      price: visitType === 'meet' ? 0 : isMeet(walk) ? usualPrice : walk.price,
+    })
+  }
 
   return (
-    <Sheet title={existing ? 'Edit visit' : 'Add visit'} onClose={onClose}>
+    <Sheet title={existing ? 'Edit visit' : isMeet(walk) ? 'Add meet and greet' : `Add one-time ${visitWord(walk)}`} onClose={onClose}>
       <form
         className="form"
         onSubmit={(event) => {
           event.preventDefault()
-          if (!walk.clientId) return
-          saveWalk(walk)
+          if (walk.guest) {
+            const { name, dogs, phone, address } = walk.guest
+            if (!name.trim()) return
+            const guest = { name: name.trim(), dogs: dogs.trim(), phone: phone.trim(), address: address.trim() }
+            saveWalk({ ...walk, clientId: '', guest })
+          } else {
+            if (!walk.clientId) return
+            saveWalk(walk)
+          }
           onClose()
         }}
       >
-        <label>
-          Client
-          <select
-            value={walk.clientId}
-            onChange={(event) => {
-              const client = data.clients.find((item) => item.id === event.target.value)
-              update({
-                clientId: event.target.value,
-                price: client?.rate ?? walk.price,
-                visitType: client?.visitType,
-              })
-            }}
-          >
-            {data.clients.map((client) => (
-              <option key={client.id} value={client.id}>
-                {client.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <VisitTypeField label="Type" value={walk.visitType} onChange={(visitType) => update({ visitType })} />
+        {firstClient ? (
+          <div className="segmented" role="group" aria-label="Who is it for?">
+            <button
+              type="button"
+              className={walk.guest ? '' : 'active'}
+              aria-pressed={!walk.guest}
+              onClick={() => {
+                if (walk.guest) chooseClient(clientId ?? firstClient.id)
+              }}
+            >
+              Saved client
+            </button>
+            <button
+              type="button"
+              className={walk.guest ? 'active' : ''}
+              aria-pressed={Boolean(walk.guest)}
+              onClick={() => {
+                if (walk.guest) return
+                update({ clientId: '', guest: NEW_GUEST, ...(isMeet(walk) ? {} : { price: data.settings.defaultRate }) })
+              }}
+            >
+              Someone new
+            </button>
+          </div>
+        ) : null}
+        {walk.guest ? (
+          <>
+            <label>
+              Their name
+              <input value={walk.guest.name} onChange={(event) => updateGuest({ name: event.target.value })} required />
+            </label>
+            <label>
+              Dog’s name (optional)
+              <input value={walk.guest.dogs} onChange={(event) => updateGuest({ dogs: event.target.value })} />
+            </label>
+            <label>
+              Phone (optional)
+              <input
+                value={walk.guest.phone}
+                onChange={(event) => updateGuest({ phone: event.target.value })}
+                inputMode="tel"
+              />
+            </label>
+            <label>
+              Address (optional)
+              <input
+                value={walk.guest.address}
+                onChange={(event) => updateGuest({ address: event.target.value })}
+                placeholder="Street, town and postcode"
+              />
+            </label>
+          </>
+        ) : (
+          <label>
+            Client
+            <select value={walk.clientId} onChange={(event) => chooseClient(event.target.value)}>
+              {data.clients.map((client) => (
+                <option key={client.id} value={client.id}>
+                  {client.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <VisitTypeField label="Type" value={walk.visitType} allowMeet onChange={chooseType} />
         <label>
           Date
-          <input type="date" value={walk.date} onChange={(event) => update({ date: event.target.value })} />
+          <input type="date" value={walk.date} onChange={(event) => update({ date: event.target.value })} required />
         </label>
         {away ? (
           <p className="alert">
@@ -77,7 +153,12 @@ export function WalkFormScreen({
         ) : null}
         <label>
           Start time
-          <input type="time" value={walk.startTime} onChange={(event) => update({ startTime: event.target.value })} />
+          <input
+            type="time"
+            value={walk.startTime}
+            onChange={(event) => update({ startTime: event.target.value })}
+            required
+          />
         </label>
         <label>
           Duration (minutes)
@@ -90,7 +171,7 @@ export function WalkFormScreen({
           />
         </label>
         <label>
-          Price
+          {isMeet(walk) ? 'Price (leave at 0 if it is free)' : 'Price'}
           <input
             type="number"
             min="0"
@@ -103,10 +184,9 @@ export function WalkFormScreen({
           Notes
           <textarea value={walk.notes} onChange={(event) => update({ notes: event.target.value })} />
         </label>
-        <button type="submit" className="primary-btn" disabled={!data.clients.length}>
-          Save visit
+        <button type="submit" className="primary-btn">
+          Save {visitWord(walk)}
         </button>
-        {!data.clients.length ? <p className="muted">Add a client before booking a visit.</p> : null}
       </form>
     </Sheet>
   )

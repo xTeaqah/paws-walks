@@ -66,13 +66,6 @@ export function ScheduleScreen({
           <p className="eyebrow">Plan the week</p>
           <h1>Schedule</h1>
         </div>
-        <button
-          type="button"
-          className="primary-btn compact"
-          onClick={() => onOpen({ type: 'walk-form', date: selected })}
-        >
-          Add visit
-        </button>
       </header>
 
       <div className="week-toolbar">
@@ -114,6 +107,19 @@ export function ScheduleScreen({
         </h2>
       </div>
 
+      <div className="action-row add-row">
+        <button type="button" className="primary-btn" onClick={() => onOpen({ type: 'walk-form', date: selected })}>
+          One-time walk
+        </button>
+        <button
+          type="button"
+          className="secondary-btn"
+          onClick={() => onOpen({ type: 'walk-form', date: selected, meet: true })}
+        >
+          Meet and greet
+        </button>
+      </div>
+
       <div className="stack">
         {selectedHolidays.map(holidayCard)}
         {selectedWalks.length ? (
@@ -123,7 +129,7 @@ export function ScheduleScreen({
         ) : isMyDayOff(selected) ? null : (
           <article className="empty-card">
             <h2>Nothing booked this day</h2>
-            <p className="muted">Add a one-off visit or a regular weekly slot.</p>
+            <p className="muted">Add a one-time walk or a meet and greet above, or a regular visit below.</p>
           </article>
         )}
       </div>

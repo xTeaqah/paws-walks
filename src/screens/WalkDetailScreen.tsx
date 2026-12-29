@@ -3,7 +3,7 @@ import { deletePhoto, photoUrl, shareLink, uploadPhoto } from '../lib/device'
 import { formatDayLabel, formatTime } from '../lib/dates'
 import { dogNames, getClient, mapsUrl, publicLink, telUrl } from '../lib/lookup'
 import { formatMoney } from '../lib/money'
-import { isDropIn, visitTitle, visitWord } from '../lib/visits'
+import { isDropIn, isMeet, visitTitle, visitWord, whoFor } from '../lib/visits'
 import { useStore } from '../state/store'
 import { Sheet } from '../components/Sheet'
 import type { Overlay, Walk, WalkReport } from '../types'
@@ -47,6 +47,7 @@ export function WalkDetailScreen({
   const { data, saveWalk, deleteWalk } = useStore()
   const walk = data.walks.find((item) => item.id === id)
   const client = walk ? getClient(data, walk.clientId) : undefined
+  const who = walk ? whoFor(data, walk) : undefined
   const current = useRef(walk)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -88,7 +89,7 @@ export function WalkDetailScreen({
     const token = walk.reportToken ?? crypto.randomUUID()
     if (!walk.reportToken) change({ reportToken: token })
     const link = publicLink('report', token, data.settings.publicBaseUrl)
-    const result = await shareLink(`${visitTitle(walk)} report`, `Here is how ${dogNames(client)} got on today.`, link)
+    const result = await shareLink(`${visitTitle(walk)} report`, `Here is how ${walk.guest && !walk.guest.dogs ? 'your dog' : dogNames(who)} got on today.`, link)
     if (result === 'copied') setMessage('Report link copied. Paste it into a message to your customer.')
   }
 
@@ -107,22 +108,22 @@ export function WalkDetailScreen({
       <article className="hero-card">
         <p className="eyebrow">{formatDayLabel(walk.date)}</p>
         <h2>
-          {formatTime(walk.startTime)} · {dogNames(client)}
+          {formatTime(walk.startTime)} · {dogNames(who)}
         </h2>
-        <p>{client?.name}</p>
+        <p>{who?.name}</p>
         <p className="muted">
-          {walk.durationMin} min {visitWord(walk)} · {formatMoney(walk.price, data.settings.currency)}
+          {walk.durationMin} min {visitWord(walk)} · {walk.price ? formatMoney(walk.price, data.settings.currency) : 'Free'}
         </p>
         {client?.keyHeld ? <p className="note">You hold a key{client.keyLabel ? `: ${client.keyLabel}` : ''}</p> : null}
         {client?.accessNotes ? <p className="note">{client.accessNotes}</p> : null}
         <div className="action-row">
-          {client?.phone ? (
-            <a className="secondary-btn" href={telUrl(client.phone)}>
+          {who?.phone ? (
+            <a className="secondary-btn" href={telUrl(who.phone)}>
               Call
             </a>
           ) : null}
-          {client?.address ? (
-            <a className="secondary-btn" href={mapsUrl(client.address, data.settings.mapsApp)} target="_blank" rel="noreferrer">
+          {who?.address ? (
+            <a className="secondary-btn" href={mapsUrl(who.address, data.settings.mapsApp)} target="_blank" rel="noreferrer">
               Directions
             </a>
           ) : null}
@@ -170,7 +171,7 @@ export function WalkDetailScreen({
                 >
                   {walk.startedAt ? 'Finish' : 'Mark'} {visitWord(walk)}{walk.startedAt ? '' : ' done'}
                 </button>
-              ) : (
+              ) : walk.price ? (
                 <button
                   type="button"
                   className="secondary-btn"
@@ -178,10 +179,23 @@ export function WalkDetailScreen({
                 >
                   {walk.payment === 'paid' ? 'Mark unpaid' : 'Mark paid'}
                 </button>
-              )}
+              ) : null}
             </div>
           </section>
 
+          {isMeet(walk) ? (
+            <section className="detail-block">
+              <h3>Your notes</h3>
+              <label className="form">
+                Only you see these
+                <textarea
+                  value={walk.notes}
+                  onChange={(event) => change({ notes: event.target.value })}
+                  placeholder="Routine, temperament, what they need from you"
+                />
+              </label>
+            </section>
+          ) : (
           <section className="detail-block">
             <h3>Report card</h3>
             <div className="chip-row">
@@ -247,10 +261,23 @@ export function WalkDetailScreen({
             </div>
             {message ? <p className="alert">{message}</p> : null}
           </section>
+          )}
         </>
       )}
 
       <div className="stack">
+        {walk.guest ? (
+          <>
+            <button
+              type="button"
+              className={isMeet(walk) && walk.status === 'completed' ? 'primary-btn' : 'secondary-btn'}
+              onClick={() => onOpen({ type: 'client-form', fromVisit: walk.id })}
+            >
+              Save {walk.guest.name} as a client
+            </button>
+            <p className="muted">Do this to send them an agreement or an invoice, or to book regular visits.</p>
+          </>
+        ) : null}
         {client ? (
           <>
             <button type="button" className="secondary-btn" onClick={() => onOpen({ type: 'client', id: client.id })}>

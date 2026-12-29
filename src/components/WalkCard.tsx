@@ -1,7 +1,7 @@
 import { formatShortDate, formatTime } from '../lib/dates'
-import { dogNames, getClient } from '../lib/lookup'
+import { dogNames } from '../lib/lookup'
 import { formatMoney } from '../lib/money'
-import { isDropIn } from '../lib/visits'
+import { visitTitle, whoFor } from '../lib/visits'
 import { useStore } from '../state/store'
 import type { Walk } from '../types'
 
@@ -15,12 +15,14 @@ export function WalkCard({
   onOpen: (walk: Walk) => void
 }) {
   const { data } = useStore()
-  const client = getClient(data, walk.clientId)
+  const client = whoFor(data, walk)
   const statusLabel =
     walk.status === 'completed'
       ? walk.payment === 'paid'
         ? 'Paid'
-        : 'Unpaid'
+        : walk.price
+          ? 'Unpaid'
+          : 'Done'
       : walk.status === 'cancelled'
         ? 'Cancelled'
         : `${walk.durationMin} min`
@@ -33,13 +35,13 @@ export function WalkCard({
       </div>
       <div className="walk-body">
         <strong>{dogNames(client)}</strong>
-        {isDropIn(walk) ? <em className="visit-tag">Drop-in</em> : null}
+        {walk.visitType ? <em className="visit-tag">{visitTitle(walk)}</em> : null}
         <span>
           {showDate ? formatShortDate(walk.date) : (client?.name ?? 'Unknown client')}
         </span>
         {client?.address && !showDate ? <span>{client.address}</span> : null}
       </div>
-      <div className="walk-price">{formatMoney(walk.price, data.settings.currency)}</div>
+      <div className="walk-price">{walk.price ? formatMoney(walk.price, data.settings.currency) : 'Free'}</div>
     </button>
   )
 }

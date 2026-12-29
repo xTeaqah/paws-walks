@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react'
 import { addDays, formatShortDate, monthKey, startOfWeek, toISODate } from '../lib/dates'
-import { getClient } from '../lib/lookup'
 import { formatMoney } from '../lib/money'
 import { sortWalks } from '../lib/schedule'
-import { visitWord } from '../lib/visits'
+import { isOwed, visitWord, whoFor } from '../lib/visits'
 import { useStore } from '../state/store'
 import type { Overlay } from '../types'
 
@@ -30,7 +29,7 @@ export function FinanceScreen({
     .filter((walk) => walk.payment === 'paid')
     .reduce((sum, walk) => sum + walk.price, 0)
   const unpaidWalks = sortWalks(
-    data.walks.filter((walk) => walk.status === 'completed' && walk.payment === 'unpaid'),
+    data.walks.filter(isOwed),
   )
   const outstanding = unpaidWalks.reduce((sum, walk) => sum + walk.price, 0)
   const expenses = data.expenses.filter((expense) => inRange(expense.date))
@@ -44,10 +43,10 @@ export function FinanceScreen({
     .reduce((sum, walk) => sum + walk.price, 0)
 
   const ledger = useMemo(() => {
-    const income = completed.map((walk) => ({
+    const income = completed.filter((walk) => walk.price).map((walk) => ({
       id: walk.id,
       date: walk.date,
-      label: getClient(data, walk.clientId)?.name ?? 'Walk',
+      label: whoFor(data, walk)?.name ?? 'Walk',
       amount: walk.price,
       kind: `${walk.payment === 'paid' ? 'Paid' : 'Unpaid'} ${visitWord(walk)}`,
     }))
@@ -174,7 +173,7 @@ export function FinanceScreen({
           unpaidWalks.map((walk) => (
             <article key={walk.id} className="list-card static">
               <div>
-                <strong>{getClient(data, walk.clientId)?.name ?? 'Walk'}</strong>
+                <strong>{whoFor(data, walk)?.name ?? 'Walk'}</strong>
                 <span>
                   {formatShortDate(walk.date)} {visitWord(walk)} · {formatMoney(walk.price, data.settings.currency)}
                 </span>

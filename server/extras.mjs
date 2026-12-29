@@ -61,8 +61,15 @@ const toMinutes = (time) => {
 const dogNames = (client) =>
   (client?.dogs ?? []).map((dog) => dog.name).filter(Boolean).join(' & ') || 'your dog'
 
-const isDropIn = (visit) => visit?.visitType === 'dropin'
-const visitWord = (visit) => (isDropIn(visit) ? 'drop-in' : 'walk')
+const VISIT_WORDS = { dropin: 'drop-in', meet: 'meet and greet' }
+const REMINDER_PREFIX = { dropin: 'Drop-in: ', meet: 'Meet and greet: ' }
+const visitWord = (visit) => VISIT_WORDS[visit?.visitType] ?? 'walk'
+
+/** Who a visit is for: a saved client, or the details typed in for someone new. */
+const whoFor = (data, walk) =>
+  walk.guest
+    ? { ...walk.guest, dogs: [{ name: walk.guest.dogs }] }
+    : data.clients.find((item) => item.id === walk.clientId)
 
 export async function createExtras({ store, authorized, send, readBody, sendPush = webpush.sendNotification }) {
   const challenges = new Map()
@@ -114,8 +121,9 @@ export async function createExtras({ store, authorized, send, readBody, sendPush
         const wait = toMinutes(walk.startTime) - now.minutes
         const id = `walk:${walk.id}:${walk.startTime}`
         if (wait <= 0 || wait > lead || sent[id]) continue
-        const client = data.clients.find((item) => item.id === walk.clientId)
-        due.push([id, `${isDropIn(walk) ? 'Drop-in: ' : ''}${dogNames(client)} in ${wait} min`, `${walk.startTime} · ${client?.address || client?.name || ''}`])
+        const client = whoFor(data, walk)
+        const title = walk.guest && !walk.guest.dogs ? client.name : dogNames(client)
+        due.push([id, `${REMINDER_PREFIX[walk.visitType] ?? ''}${title} in ${wait} min`, `${walk.startTime} · ${client?.address || client?.name || ''}`])
       }
     }
 
@@ -345,7 +353,7 @@ export async function createExtras({ store, authorized, send, readBody, sendPush
   }
 
   function reportView(data, walk) {
-    const client = data.clients.find((item) => item.id === walk.clientId)
+    const client = whoFor(data, walk)
     return {
       businessName: data.settings.businessName,
       walkerName: data.settings.walkerName,

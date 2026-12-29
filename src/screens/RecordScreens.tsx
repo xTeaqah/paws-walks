@@ -5,7 +5,7 @@ import { formatShortDate, toISODate } from '../lib/dates'
 import { createId } from '../lib/ids'
 import { getClient } from '../lib/lookup'
 import { formatMoney } from '../lib/money'
-import { isDropIn } from '../lib/visits'
+import { isDropIn, isMeet, whoFor } from '../lib/visits'
 import { useStore } from '../state/store'
 import type { AppData, Incident, MileageEntry } from '../types'
 
@@ -195,7 +195,7 @@ function cell(value: string | number): string {
 function toCsv(data: AppData, period: Period): string {
   const { walks, expenses, mileage } = summarise(data, period)
   const rows: (string | number)[][] = [
-    ...walks.map((walk) => [walk.date, 'Income', getClient(data, walk.clientId)?.name ?? 'Walk', isDropIn(walk) ? 'Drop-in visit' : 'Dog walking', walk.price, '', '', '']),
+    ...walks.map((walk) => [walk.date, 'Income', whoFor(data, walk)?.name ?? 'Walk', isMeet(walk) ? 'Meet and greet' : isDropIn(walk) ? 'Drop-in visit' : 'Dog walking', walk.price, '', '', '']),
     ...expenses.map((item) => [item.date, 'Expense', item.note || item.category, item.category, '', item.amount, '', '']),
     ...mileage.map((item) => [item.date, 'Mileage', item.note, 'Travel', '', '', item.miles, item.miles * data.settings.mileageRate]),
   ].sort((a, b) => String(a[0]).localeCompare(String(b[0])))

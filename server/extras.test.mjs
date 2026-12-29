@@ -204,19 +204,23 @@ test('reminders are sent once', async (t) => {
   if (date !== today) return t.skip('too close to midnight')
   const startTime = soon.toISOString().slice(11, 16)
   const walk = { id: 'soon', clientId: 'c1', date, startTime, status: 'scheduled' }
+  const guest = { name: 'Sam', dogs: '', phone: '', address: '2 Road' }
+  const meet = { ...walk, id: 'meet', clientId: '', guest, visitType: 'meet' }
   const saved = new Map([['push', { items: [{ endpoint: 'https://push.test/1' }] }]])
   const read = async (key, fallback) => saved.get(key) ?? fallback
   const store = {
     read,
     write: async (key, value) => saved.set(key, value),
     update: async (key, fallback, change) => saved.set(key, await change(await read(key, fallback))),
-    loadState: async () => ({ data: { ...state, walks: [walk], invoices: [] } }),
+    loadState: async () => ({ data: { ...state, walks: [walk, meet], invoices: [] } }),
   }
   const sent = []
   const sendPush = async (_, payload) => sent.push(JSON.parse(payload))
   const { checkReminders } = await createExtras({ store, sendPush })
   await checkReminders()
   await checkReminders()
-  assert.equal(sent.length, 1)
+  assert.equal(sent.length, 2)
+  assert.match(sent[1].title, /^Meet and greet: Sam in (9|10) min$/)
+  assert.match(sent[1].body, /2 Road$/)
   assert.match(sent[0].title, /^Bean in (9|10) min$/)
 })

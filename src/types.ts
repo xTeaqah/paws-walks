@@ -14,8 +14,19 @@ export interface Dog {
   microchip?: string
 }
 
-/** A visit is a walk unless it says otherwise. A drop-in is time with the dogs in their own home. */
-export type VisitType = 'dropin'
+/**
+ * A visit is a walk unless it says otherwise. A drop-in is time with the dogs in their own home, and a meet and
+ * greet is a first meeting. Only single visits can be a meet and greet, never a client's usual visit.
+ */
+export type VisitType = 'dropin' | 'meet'
+
+/** Someone with a visit who is not saved as a client. */
+export interface Guest {
+  name: string
+  dogs: string
+  phone: string
+  address: string
+}
 
 export interface Client {
   id: string
@@ -52,7 +63,9 @@ export interface WalkReport {
 export interface Walk {
   id: string
   visitType?: VisitType
+  /** Empty when the visit is for a guest. */
   clientId: string
+  guest?: Guest
   date: string
   startTime: string
   durationMin: number
@@ -233,8 +246,8 @@ export type TabId = 'today' | 'schedule' | 'clients' | 'money'
 
 export type Overlay =
   | { type: 'client'; id: string }
-  | { type: 'client-form'; id?: string }
-  | { type: 'walk-form'; id?: string; date?: string; clientId?: string }
+  | { type: 'client-form'; id?: string; fromVisit?: string }
+  | { type: 'walk-form'; id?: string; date?: string; clientId?: string; meet?: boolean }
   | { type: 'walk'; id: string }
   | { type: 'expense-form'; id?: string }
   | { type: 'recurring-form'; id?: string }

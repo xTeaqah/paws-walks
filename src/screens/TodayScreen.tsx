@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { addDays, formatDateRange, formatDayLabel, formatShortDate, formatTime, greetingForNow, toISODate } from '../lib/dates'
-import { clientBalance, dogNames, getClient, mapsUrl, routeUrl, telUrl, vaccinationsDue } from '../lib/lookup'
+import { dogNames, getClient, mapsUrl, routeUrl, telUrl, vaccinationsDue } from '../lib/lookup'
 import { formatMoney } from '../lib/money'
 import { sortWalks } from '../lib/schedule'
-import { visitWord } from '../lib/visits'
+import { isOwed, visitWord, whoFor } from '../lib/visits'
 import { useStore } from '../state/store'
 import { Icon } from '../components/Icon'
 import { WalkCard } from '../components/WalkCard'
@@ -22,13 +22,13 @@ export function TodayScreen({
   const remaining = walks.filter((walk) => walk.status === 'scheduled')
   const next = remaining[0]
   const dayOff = data.holidays.find((item) => !item.clientId && item.from <= today && today <= item.to)
-  const nextClient = next ? getClient(data, next.clientId) : undefined
-  const owed = data.clients.reduce((sum, client) => sum + clientBalance(data, client.id), 0)
+  const nextClient = next ? whoFor(data, next) : undefined
+  const owed = data.walks.filter(isOwed).reduce((sum, walk) => sum + walk.price, 0)
   const collectedToday = walks
     .filter((walk) => walk.status === 'completed')
     .reduce((sum, walk) => sum + walk.price, 0)
 
-  const stops = remaining.map((walk) => getClient(data, walk.clientId)?.address ?? '').filter(Boolean)
+  const stops = remaining.map((walk) => whoFor(data, walk)?.address ?? '').filter(Boolean)
   const vaccinations = vaccinationsDue(data, toISODate(addDays(new Date(), 30)))
 
   const answer = async (request: CustomerRequest, accept: boolean) => {

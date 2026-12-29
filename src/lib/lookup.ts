@@ -1,10 +1,11 @@
+import { isMeet, isOwed, whoFor } from './visits'
 import type { AppData, Client, Walk, MapsApp } from '../types'
 
 export function getClient(data: AppData, id: string): Client | undefined {
   return data.clients.find((client) => client.id === id)
 }
 
-export function dogNames(client?: Client): string {
+export function dogNames(client?: { dogs: { name: string }[] }): string {
   if (!client?.dogs.length) return 'No dogs listed'
   return client.dogs.map((dog) => dog.name || 'Unnamed dog').join(' & ')
 }
@@ -23,17 +24,12 @@ export function telUrl(phone: string): string {
 
 export function clientBalance(data: AppData, clientId: string): number {
   return data.walks
-    .filter(
-      (walk) =>
-        walk.clientId === clientId &&
-        walk.status === 'completed' &&
-        walk.payment === 'unpaid',
-    )
+    .filter((walk) => walk.clientId === clientId && isOwed(walk))
     .reduce((sum, walk) => sum + walk.price, 0)
 }
 
 export function walkTitle(data: AppData, walk: Walk): string {
-  const client = getClient(data, walk.clientId)
+  const client = whoFor(data, walk)
   return client ? `${dogNames(client)} · ${client.name}` : 'Unknown client'
 }
 
@@ -97,6 +93,7 @@ export function walksToInvoice(data: AppData, clientId: string): Walk[] {
         walk.clientId === clientId &&
         walk.status === 'completed' &&
         walk.payment === 'unpaid' &&
+        (walk.price > 0 || !isMeet(walk)) &&
         !invoiced.has(walk.id),
     )
     .sort((a, b) => a.date.localeCompare(b.date))

@@ -550,6 +550,10 @@ button.list-card:active {
   flex: 1 1 auto;
 }
 
+.add-row {
+  margin: 0 0 var(--gap);
+}
+
 /* Forms */
 
 .form {

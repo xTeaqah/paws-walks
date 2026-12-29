@@ -3,8 +3,8 @@ import { Sheet } from '../components/Sheet'
 import { formatDayLabel, formatTime, toISODate } from '../lib/dates'
 import { holidayEffect } from '../lib/holidays'
 import { createId } from '../lib/ids'
-import { getClient } from '../lib/lookup'
 import { sortWalks } from '../lib/schedule'
+import { whoFor } from '../lib/visits'
 import { useStore } from '../state/store'
 import type { Holiday } from '../types'
 
@@ -85,7 +85,7 @@ export function HolidayFormScreen({ id, date, onClose }: { id?: string; date?: s
             Move or cancel {oneOffs.length === 1 ? 'it' : 'them'} on the schedule if you need to.
             {sortWalks(oneOffs).map((walk) => (
               <div key={walk.id}>
-                {formatDayLabel(walk.date)}, {formatTime(walk.startTime)} · {getClient(data, walk.clientId)?.name}
+                {formatDayLabel(walk.date)}, {formatTime(walk.startTime)} · {whoFor(data, walk)?.name}
               </div>
             ))}
           </div>

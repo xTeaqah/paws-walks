@@ -4,21 +4,39 @@ import { useStore } from '../state/store'
 import { Sheet } from '../components/Sheet'
 import { VisitTypeField } from '../components/VisitTypeField'
 import { toISODate } from '../lib/dates'
-import { visitsToSwitch, visitWord } from '../lib/visits'
+import { isMeet, splitDogNames, visitsToSwitch, visitWord } from '../lib/visits'
 import type { Client, Dog } from '../types'
 
 export function ClientFormScreen({
   id,
+  fromVisit,
   onClose,
   onSaved,
 }: {
   id?: string
+  /** A visit booked for someone new, who is now being saved as a client. */
+  fromVisit?: string
   onClose: () => void
   onSaved: (clientId: string, isNew: boolean) => void
 }) {
-  const { data, newClient, saveClient } = useStore()
+  const { data, newClient, saveClient, saveWalk } = useStore()
   const existing = data.clients.find((client) => client.id === id)
-  const [client, setClient] = useState<Client>(existing ?? newClient())
+  const visit = data.walks.find((walk) => walk.id === fromVisit)
+  const [client, setClient] = useState<Client>(() => {
+    if (existing) return existing
+    const blank = newClient()
+    if (!visit?.guest) return blank
+    const { name, phone, address, dogs } = visit.guest
+    const named = splitDogNames(dogs).map((dog) => ({ ...blank.dogs[0], id: createId('dg'), name: dog }))
+    return {
+      ...blank,
+      name,
+      phone,
+      address,
+      notes: isMeet(visit) ? visit.notes : '',
+      dogs: named.length ? named : blank.dogs,
+    }
+  })
 
   const typeChanged = Boolean(existing) && existing?.visitType !== client.visitType
   const switching = typeChanged ? visitsToSwitch(data, client.id, client.visitType, toISODate(new Date())).length : 0
@@ -42,6 +60,7 @@ export function ClientFormScreen({
             dogs: client.dogs.filter((dog) => dog.name.trim()),
           }
           saveClient(saved)
+          if (visit?.guest) saveWalk({ ...visit, clientId: saved.id, guest: undefined })
           onSaved(saved.id, !existing)
         }}
       >
