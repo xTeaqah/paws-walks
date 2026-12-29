@@ -157,8 +157,9 @@ export function SignInGate({ children }: { children: ReactNode }) {
   return (
     <div className="app-shell">
       <section className="lock-screen">
-        <img src="/apple-touch-icon.png" alt="" width="84" height="84" />
-        <h1>Wags &amp; Walks</h1>
+        <h1>
+          <img src="/pwa-512.png" alt="Wags &amp; Walks" width="200" height="200" />
+        </h1>
         {signingIn ? (
           <SignIn />
         ) : (

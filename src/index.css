@@ -997,6 +997,7 @@ a.ledger-row {
 }
 
 .lock-screen img {
+  display: block;
   border-radius: 20px;
 }
 
