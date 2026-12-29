@@ -24,14 +24,17 @@ import {
 } from '../lib/api'
 import { toISODate } from '../lib/dates'
 import { createId } from '../lib/ids'
+import { indexRecords, mergeRecords } from '../lib/merge'
 import { defaultHorizon, ensureRecurringWalks } from '../lib/schedule'
 import {
+  getBase,
   getSyncedAt,
   hasUnsavedEdits,
   keepReplacedCopy,
   loadData,
   normalize,
   saveData,
+  setBase,
   setSyncedAt,
   setUnsavedEdits,
 } from '../lib/storage'
@@ -155,6 +158,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [passwordSet, setPasswordSet] = useState<boolean | null>(null)
   const latest = useRef(data)
   const saveTimer = useRef<number | null>(null)
+  const pushes = useRef<Promise<void>>(Promise.resolve())
 
   const edit = useCallback((recipe: (current: AppData) => AppData) => {
     setUnsavedEdits(true)
@@ -162,19 +166,54 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const applyRemote = useCallback((remote: AppData, updatedAt: string | null) => {
+    const next = hydrate(remote)
+    // Stored before the markers below, so closing the app part way cannot pair old records with a new marker.
+    saveData(next)
+    setBase(indexRecords(next))
     setUnsavedEdits(false)
     setSyncedAt(updatedAt)
-    setData(hydrate(remote))
+    latest.current = next
+    setData(next)
   }, [])
 
-  const push = useCallback(async () => {
-    const snapshot = latest.current
-    setSyncStatus('saving')
-    const saved = await saveAppState(snapshot)
-    setSyncedAt(saved.updatedAt)
-    if (latest.current === snapshot) setUnsavedEdits(false)
-    setSyncStatus('saved')
+  const pushNow = useCallback(async () => {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      if (!hasUnsavedEdits()) {
+        setSyncStatus('saved')
+        return
+      }
+      const snapshot = latest.current
+      setSyncStatus('saving')
+      try {
+        const saved = await saveAppState(snapshot, getSyncedAt())
+        setBase(indexRecords(snapshot))
+        setSyncedAt(saved.updatedAt)
+        // An edit made meanwhile has its own save on the way.
+        if (latest.current === snapshot) setUnsavedEdits(false)
+        setSyncStatus('saved')
+        return
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.status !== 409) throw error
+        // Another device saved first: combine its changes with the ones made here, then save again.
+        const newer = error.payload as { data: AppData; updatedAt: string }
+        const theirs = normalize(newer.data)
+        const merged = hydrate(mergeRecords(getBase() ?? {}, latest.current, theirs))
+        saveData(merged)
+        setBase(indexRecords(theirs))
+        setSyncedAt(newer.updatedAt)
+        latest.current = merged
+        setData(merged)
+      }
+    }
+    throw new Error('Other devices kept saving first. It will be tried again.')
   }, [])
+
+  // One save at a time, so an older reply is never combined after a newer one.
+  const push = useCallback(() => {
+    const run = pushes.current.then(pushNow)
+    pushes.current = run.catch(() => {})
+    return run
+  }, [pushNow])
 
   const reportFailure = useCallback((error: unknown) => {
     const refused = error instanceof ApiError && (error.status === 401 || error.status === 403)
@@ -188,9 +227,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // A save finished while this was loading, so the copy just fetched is already out of date.
       if (getSyncedAt() !== syncedAt) return
       if (!remote.data || (hasUnsavedEdits() && syncedAt)) {
+        setUnsavedEdits(true)
         await push()
       } else if (remote.updatedAt !== syncedAt) {
         applyRemote(remote.data, remote.updatedAt)
+      } else if (!getBase()) {
+        setBase(indexRecords(latest.current))
       }
       const signed = await fetchSignedAgreements()
       if (mergeSigned(latest.current, signed) !== latest.current) {
@@ -262,6 +304,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (link.remote) keepReplacedCopy(link.remote)
       setSyncKey(link.key)
       setSyncedAt(link.updatedAt)
+      setBase(null)
       setUnsavedEdits(true)
       await push()
     },

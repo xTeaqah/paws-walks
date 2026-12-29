@@ -16,10 +16,12 @@ export function setSyncKey(key: string): void {
 
 export class ApiError extends Error {
   status: number
+  payload: unknown
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, payload?: unknown) {
     super(message)
     this.status = status
+    this.payload = payload
   }
 }
 
@@ -30,7 +32,7 @@ export async function request<T>(path: string, init: RequestInit = {}, auth = fa
   const response = await fetch(path, { ...init, headers })
   const payload = await response.json().catch(() => ({}))
   if (!response.ok) {
-    throw new ApiError(payload.error || 'Request failed', response.status)
+    throw new ApiError(payload.error || 'Request failed', response.status, payload)
   }
   return payload as T
 }
@@ -115,10 +117,15 @@ export async function fetchAppStateWithKey(
   return request('/api/state', { headers: { Authorization: `Bearer ${key}` } })
 }
 
-export async function saveAppState(data: AppData): Promise<{ data: AppData; updatedAt: string }> {
+/** Fails with status 409 and the newer copy when another device has saved since `lastSeen`. */
+export async function saveAppState(
+  data: AppData,
+  lastSeen: string | null,
+): Promise<{ data: AppData; updatedAt: string }> {
   await ensureApiReady()
   return request('/api/state', {
     method: 'PUT',
+    headers: lastSeen ? { 'X-Last-Seen': lastSeen } : {},
     body: JSON.stringify(data),
   }, true)
 }

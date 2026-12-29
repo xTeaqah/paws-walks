@@ -2,6 +2,7 @@ import { defaultAgreementTemplate } from '../data/agreement'
 import { brandedBusinessName } from '../data/brand'
 import { DEFAULT_SETTINGS, createSeedData } from '../data/seed'
 import type { AppData } from '../types'
+import type { RecordIndex } from './merge'
 
 const STORAGE_KEY = 'paws-walks-v2'
 
@@ -45,6 +46,7 @@ export function saveData(data: AppData): void {
 
 const DIRTY_KEY = 'paws-walks-unsaved'
 const SYNCED_KEY = 'paws-walks-synced-at'
+const BASE_KEY = 'paws-walks-base'
 const REPLACED_KEY = 'paws-walks-replaced-copy'
 
 /** True when this device has edits the database has not confirmed. Survives the app being closed. */
@@ -64,6 +66,20 @@ export function getSyncedAt(): string | null {
 export function setSyncedAt(value: string | null): void {
   if (value) localStorage.setItem(SYNCED_KEY, value)
   else localStorage.removeItem(SYNCED_KEY)
+}
+
+/** The records as they were when this device last matched the database, used to combine edits. */
+export function getBase(): RecordIndex | null {
+  try {
+    return JSON.parse(localStorage.getItem(BASE_KEY) ?? 'null') as RecordIndex | null
+  } catch {
+    return null
+  }
+}
+
+export function setBase(index: RecordIndex | null): void {
+  if (index) localStorage.setItem(BASE_KEY, JSON.stringify(index))
+  else localStorage.removeItem(BASE_KEY)
 }
 
 /** True when this device holds records of its own that the database may not have. */

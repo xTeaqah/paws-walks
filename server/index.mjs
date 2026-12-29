@@ -84,6 +84,22 @@ function publicInvite(invite) {
   }
 }
 
+// Saves run one at a time, so the check for a newer copy cannot be overtaken by another save.
+let lastSave = Promise.resolve()
+
+/** Refuses to replace a copy the device has not seen yet, and hands that copy back to be combined. */
+function saveInTurn(data, lastSeen) {
+  const run = lastSave.then(async () => {
+    if (lastSeen) {
+      const current = await store.loadState()
+      if (current.data && current.updatedAt !== lastSeen) return { newer: current }
+    }
+    return { saved: await store.saveState(data) }
+  })
+  lastSave = run.catch(() => {})
+  return run
+}
+
 function isAppData(value) {
   return Boolean(
     value &&
@@ -198,7 +214,9 @@ const server = createServer(async (req, res) => {
         send(res, 400, { error: 'App data is missing clients, walks, or settings.' })
         return
       }
-      send(res, 200, await store.saveState(body))
+      const { saved, newer } = await saveInTurn(body, req.headers['x-last-seen'])
+      if (newer) send(res, 409, { error: 'Another device has saved since.', ...newer })
+      else send(res, 200, saved)
       return
     }
 

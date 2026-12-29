@@ -176,6 +176,17 @@ test('the password signs in, and guessing is limited', async () => {
   assert.equal((await login('new-walkies-2026')).status, 200)
 })
 
+test('a save cannot replace changes the device has not seen', async () => {
+  const save = (name, seen) => call('PUT', '/api/state', { ...state, settings: { ...state.settings, walkerName: name } }, { key: KEY, headers: seen ? { 'x-last-seen': seen } : {} })
+  const seen = (await call('GET', '/api/state', null, { key: KEY })).body.updatedAt
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  const both = await Promise.all([save('Phone', seen), save('Computer', seen)])
+  assert.deepEqual(both.map((item) => item.status).sort(), [200, 409])
+  const refused = both.find((item) => item.status === 409).body
+  assert.ok(['Phone', 'Computer'].includes(refused.data.settings.walkerName))
+  assert.equal((await save('Combined', refused.updatedAt)).status, 200)
+})
+
 test('reminders are sent once', async (t) => {
   const { createExtras } = await import('./extras.mjs')
   const soon = new Date(Date.now() + 10 * 60_000)
