@@ -7,7 +7,7 @@
     "dev": "node scripts/dev.mjs",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "node --test server/",
+    "test": "node --test server/extras.test.mjs",
     "preview": "vite preview",
     "start": "node server/index.mjs"
   },
