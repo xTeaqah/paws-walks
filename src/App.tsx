@@ -1,0 +1,102 @@
+import { useState } from 'react'
+import { BottomNav } from './components/BottomNav'
+import { AgreementSendScreen } from './screens/AgreementSendScreen'
+import { AgreementSignScreen } from './screens/AgreementSignScreen'
+import { AgreementTemplateScreen } from './screens/AgreementTemplateScreen'
+import { AgreementViewScreen } from './screens/AgreementViewScreen'
+import { ClientDetailScreen } from './screens/ClientDetailScreen'
+import { ClientFormScreen } from './screens/ClientFormScreen'
+import { ClientsScreen } from './screens/ClientsScreen'
+import { ExpenseFormScreen } from './screens/ExpenseFormScreen'
+import { FinanceScreen } from './screens/FinanceScreen'
+import { RecurringFormScreen } from './screens/RecurringFormScreen'
+import { ScheduleScreen } from './screens/ScheduleScreen'
+import { SettingsScreen } from './screens/SettingsScreen'
+import { TodayScreen } from './screens/TodayScreen'
+import { WalkDetailScreen } from './screens/WalkDetailScreen'
+import { WalkFormScreen } from './screens/WalkFormScreen'
+import { StoreProvider } from './state/store'
+import type { Overlay, TabId } from './types'
+
+function AppShell() {
+  const [tab, setTab] = useState<TabId>('today')
+  const [stack, setStack] = useState<Overlay[]>([])
+  const overlay = stack[stack.length - 1]
+
+  const open = (next: Overlay) => setStack((current) => [...current, next])
+  const close = () => setStack((current) => current.slice(0, -1))
+  const replace = (next: Overlay) => setStack((current) => [...current.slice(0, -1), next])
+
+  return (
+    <div className="app-shell">
+      {overlay ? (
+        overlay.type === 'client' ? (
+          <ClientDetailScreen id={overlay.id} onClose={close} onOpen={open} />
+        ) : overlay.type === 'client-form' ? (
+          <ClientFormScreen
+            id={overlay.id}
+            onClose={close}
+            onSaved={(clientId, isNew) => {
+              if (isNew) replace({ type: 'agreement-send', clientId })
+              else close()
+            }}
+          />
+        ) : overlay.type === 'walk' ? (
+          <WalkDetailScreen id={overlay.id} onClose={close} onOpen={open} />
+        ) : overlay.type === 'walk-form' ? (
+          <WalkFormScreen
+            id={overlay.id}
+            date={overlay.date}
+            clientId={overlay.clientId}
+            onClose={close}
+          />
+        ) : overlay.type === 'expense-form' ? (
+          <ExpenseFormScreen id={overlay.id} onClose={close} />
+        ) : overlay.type === 'recurring-form' ? (
+          <RecurringFormScreen id={overlay.id} onClose={close} />
+        ) : overlay.type === 'agreement-send' ? (
+          <AgreementSendScreen
+            clientId={overlay.clientId}
+            onClose={() => replace({ type: 'client', id: overlay.clientId })}
+            onSignHere={() => replace({ type: 'agreement-sign', clientId: overlay.clientId })}
+          />
+        ) : overlay.type === 'agreement-sign' ? (
+          <AgreementSignScreen
+            clientId={overlay.clientId}
+            onClose={() => replace({ type: 'client', id: overlay.clientId })}
+            onSigned={() => replace({ type: 'client', id: overlay.clientId })}
+          />
+        ) : overlay.type === 'agreement-view' ? (
+          <AgreementViewScreen
+            clientId={overlay.clientId}
+            onClose={close}
+            onResign={() => replace({ type: 'agreement-send', clientId: overlay.clientId })}
+          />
+        ) : overlay.type === 'agreement-template' ? (
+          <AgreementTemplateScreen onClose={close} />
+        ) : (
+          <SettingsScreen
+            onClose={close}
+            onEditAgreement={() => open({ type: 'agreement-template' })}
+          />
+        )
+      ) : (
+        <>
+          {tab === 'today' ? <TodayScreen onOpen={open} /> : null}
+          {tab === 'schedule' ? <ScheduleScreen onOpen={open} /> : null}
+          {tab === 'clients' ? <ClientsScreen onOpen={open} /> : null}
+          {tab === 'money' ? <FinanceScreen onOpen={open} /> : null}
+          <BottomNav tab={tab} onChange={setTab} />
+        </>
+      )}
+    </div>
+  )
+}
+
+export default function App() {
+  return (
+    <StoreProvider>
+      <AppShell />
+    </StoreProvider>
+  )
+}

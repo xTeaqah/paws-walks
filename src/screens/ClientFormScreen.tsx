@@ -1,0 +1,155 @@
+import { useState } from 'react'
+import { createId } from '../lib/ids'
+import { useStore } from '../state/store'
+import { Sheet } from '../components/Sheet'
+import type { Client, Dog } from '../types'
+
+export function ClientFormScreen({
+  id,
+  onClose,
+  onSaved,
+}: {
+  id?: string
+  onClose: () => void
+  onSaved: (clientId: string, isNew: boolean) => void
+}) {
+  const { data, newClient, saveClient } = useStore()
+  const existing = data.clients.find((client) => client.id === id)
+  const [client, setClient] = useState<Client>(existing ?? newClient())
+
+  const update = (patch: Partial<Client>) => setClient((current) => ({ ...current, ...patch }))
+  const updateDog = (dogId: string, patch: Partial<Dog>) =>
+    setClient((current) => ({
+      ...current,
+      dogs: current.dogs.map((dog) => (dog.id === dogId ? { ...dog, ...patch } : dog)),
+    }))
+
+  return (
+    <Sheet title={existing ? 'Edit client' : 'New client'} onClose={onClose}>
+      <form
+        className="form"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (!client.name.trim()) return
+          const saved = {
+            ...client,
+            dogs: client.dogs.filter((dog) => dog.name.trim()),
+          }
+          saveClient(saved)
+          onSaved(saved.id, !existing)
+        }}
+      >
+        <label>
+          Client name
+          <input value={client.name} onChange={(event) => update({ name: event.target.value })} required />
+        </label>
+        <label>
+          Phone
+          <input value={client.phone} onChange={(event) => update({ phone: event.target.value })} inputMode="tel" />
+        </label>
+        <label>
+          Email
+          <input value={client.email} onChange={(event) => update({ email: event.target.value })} inputMode="email" />
+        </label>
+        <label>
+          Address
+          <input value={client.address} onChange={(event) => update({ address: event.target.value })} />
+        </label>
+        <label>
+          Access notes
+          <textarea
+            value={client.accessNotes}
+            onChange={(event) => update({ accessNotes: event.target.value })}
+            placeholder="Lockbox, gate code, where the lead lives"
+          />
+        </label>
+        <label>
+          Walk rate
+          <input
+            type="number"
+            min="0"
+            step="0.5"
+            value={client.rate}
+            onChange={(event) => update({ rate: Number(event.target.value) })}
+          />
+        </label>
+        <label>
+          Emergency contact
+          <input
+            value={client.emergencyName}
+            onChange={(event) => update({ emergencyName: event.target.value })}
+          />
+        </label>
+        <label>
+          Emergency phone
+          <input
+            value={client.emergencyPhone}
+            onChange={(event) => update({ emergencyPhone: event.target.value })}
+            inputMode="tel"
+          />
+        </label>
+        <label>
+          Vet
+          <input value={client.vetName} onChange={(event) => update({ vetName: event.target.value })} />
+        </label>
+        <label>
+          Vet phone
+          <input value={client.vetPhone} onChange={(event) => update({ vetPhone: event.target.value })} inputMode="tel" />
+        </label>
+        <label>
+          Notes
+          <textarea value={client.notes} onChange={(event) => update({ notes: event.target.value })} />
+        </label>
+
+        <div className="section-head">
+          <h2>Dogs</h2>
+          <button
+            type="button"
+            className="text-btn"
+            onClick={() =>
+              setClient((current) => ({
+                ...current,
+                dogs: [
+                  ...current.dogs,
+                  { id: createId('dg'), name: '', breed: '', age: '', medical: '', behavior: '', notes: '' },
+                ],
+              }))
+            }
+          >
+            Add dog
+          </button>
+        </div>
+
+        {client.dogs.map((dog, index) => (
+          <fieldset key={dog.id} className="dog-fields">
+            <legend>Dog {index + 1}</legend>
+            <label>
+              Name
+              <input value={dog.name} onChange={(event) => updateDog(dog.id, { name: event.target.value })} />
+            </label>
+            <label>
+              Breed
+              <input value={dog.breed} onChange={(event) => updateDog(dog.id, { breed: event.target.value })} />
+            </label>
+            <label>
+              Age
+              <input value={dog.age} onChange={(event) => updateDog(dog.id, { age: event.target.value })} />
+            </label>
+            <label>
+              Medical
+              <textarea value={dog.medical} onChange={(event) => updateDog(dog.id, { medical: event.target.value })} />
+            </label>
+            <label>
+              Behavior
+              <textarea value={dog.behavior} onChange={(event) => updateDog(dog.id, { behavior: event.target.value })} />
+            </label>
+          </fieldset>
+        ))}
+
+        <button type="submit" className="primary-btn">
+          Save client
+        </button>
+      </form>
+    </Sheet>
+  )
+}

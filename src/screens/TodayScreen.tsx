@@ -1,0 +1,114 @@
+import { formatDayLabel, greetingForNow, toISODate } from '../lib/dates'
+import { clientBalance, dogNames, getClient, mapsUrl, telUrl } from '../lib/lookup'
+import { formatMoney } from '../lib/money'
+import { sortWalks } from '../lib/schedule'
+import { useStore } from '../state/store'
+import { WalkCard } from '../components/WalkCard'
+import type { Overlay, Walk } from '../types'
+
+export function TodayScreen({
+  onOpen,
+}: {
+  onOpen: (overlay: Overlay) => void
+}) {
+  const { data, saveWalk } = useStore()
+  const today = toISODate(new Date())
+  const walks = sortWalks(data.walks.filter((walk) => walk.date === today && walk.status !== 'cancelled'))
+  const remaining = walks.filter((walk) => walk.status === 'scheduled')
+  const next = remaining[0]
+  const nextClient = next ? getClient(data, next.clientId) : undefined
+  const owed = data.clients.reduce((sum, client) => sum + clientBalance(data, client.id), 0)
+  const collectedToday = walks
+    .filter((walk) => walk.status === 'completed')
+    .reduce((sum, walk) => sum + walk.price, 0)
+
+  const completeWalk = (walk: Walk) => {
+    saveWalk({ ...walk, status: 'completed' })
+  }
+
+  return (
+    <section className="screen">
+      <header className="screen-header">
+        <div>
+          <p className="eyebrow">{greetingForNow()}</p>
+          <h1>{data.settings.businessName}</h1>
+          <p className="muted">{formatDayLabel(today)}</p>
+        </div>
+        <button type="button" className="icon-btn" onClick={() => onOpen({ type: 'settings' })}>
+          •••
+        </button>
+      </header>
+
+      <div className="stat-row">
+        <article className="stat-card">
+          <span>Left today</span>
+          <strong>{remaining.length}</strong>
+        </article>
+        <article className="stat-card">
+          <span>Walked</span>
+          <strong>{formatMoney(collectedToday, data.settings.currency)}</strong>
+        </article>
+        <article className="stat-card">
+          <span>Owed</span>
+          <strong>{formatMoney(owed, data.settings.currency)}</strong>
+        </article>
+      </div>
+
+      {next && nextClient ? (
+        <article className="hero-card">
+          <p className="eyebrow">Next walk</p>
+          <h2>{dogNames(nextClient)}</h2>
+          <p>{nextClient.name}</p>
+          <p className="muted">{nextClient.address}</p>
+          {nextClient.accessNotes ? <p className="note">{nextClient.accessNotes}</p> : null}
+          {nextClient.dogs.some((dog) => dog.medical) ? (
+            <p className="alert">
+              Medical: {nextClient.dogs.filter((dog) => dog.medical).map((dog) => `${dog.name}: ${dog.medical}`).join(' · ')}
+            </p>
+          ) : null}
+          <div className="action-row">
+            {nextClient.phone ? (
+              <a className="secondary-btn" href={telUrl(nextClient.phone)}>
+                Call
+              </a>
+            ) : null}
+            {nextClient.address ? (
+              <a className="secondary-btn" href={mapsUrl(nextClient.address)} target="_blank" rel="noreferrer">
+                Maps
+              </a>
+            ) : null}
+            <button type="button" className="primary-btn" onClick={() => completeWalk(next)}>
+              Mark done
+            </button>
+          </div>
+        </article>
+      ) : (
+        <article className="empty-card">
+          <h2>{walks.length ? 'All walks done' : 'No walks today'}</h2>
+          <p className="muted">
+            {walks.length
+              ? 'Nice work. Check Money if anyone still needs to pay.'
+              : 'Add a walk or set up regular weekly visits.'}
+          </p>
+        </article>
+      )}
+
+      <div className="section-head">
+        <h2>Today’s walks</h2>
+        <button type="button" className="text-btn" onClick={() => onOpen({ type: 'walk-form', date: today })}>
+          Add
+        </button>
+      </div>
+
+      <div className="stack">
+        {walks.length ? (
+          walks.map((walk) => (
+            <WalkCard key={walk.id} walk={walk} onOpen={(item) => onOpen({ type: 'walk', id: item.id })} />
+          ))
+        ) : (
+          <p className="muted">Nothing booked yet.</p>
+        )}
+      </div>
+    </section>
+  )
+}
