@@ -124,6 +124,8 @@ export interface CustomerRequest {
   createdAt: string
 }
 
+export type MapsApp = 'apple' | 'google'
+
 export interface Settings {
   businessName: string
   walkerName: string
@@ -136,6 +138,7 @@ export interface Settings {
   invoiceDays: number
   mileageRate: number
   reminderMinutes: number
+  mapsApp: MapsApp
   timezone: string
 }
 

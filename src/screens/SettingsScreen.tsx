@@ -3,7 +3,7 @@ import { useStore } from '../state/store'
 import { BackupPanel } from '../components/BackupPanel'
 import { SecurityPanel } from '../components/SecurityPanel'
 import { Sheet } from '../components/Sheet'
-import type { CurrencyCode, Settings } from '../types'
+import type { CurrencyCode, MapsApp, Settings } from '../types'
 
 const CURRENCIES: CurrencyCode[] = ['GBP', 'USD', 'EUR', 'CAD', 'AUD']
 
@@ -103,6 +103,16 @@ export function SettingsScreen({
             value={settings.reminderMinutes}
             onChange={(event) => setSettings({ ...settings, reminderMinutes: Number(event.target.value) })}
           />
+        </label>
+        <label>
+          Open directions in
+          <select
+            value={settings.mapsApp}
+            onChange={(event) => setSettings({ ...settings, mapsApp: event.target.value as MapsApp })}
+          >
+            <option value="apple">Apple Maps</option>
+            <option value="google">Google Maps</option>
+          </select>
         </label>
         <label>
           Mileage rate per mile

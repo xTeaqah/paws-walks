@@ -151,8 +151,8 @@ export function TodayScreen({
               </a>
             ) : null}
             {nextClient.address ? (
-              <a className="secondary-btn" href={mapsUrl(nextClient.address)} target="_blank" rel="noreferrer">
-                Maps
+              <a className="secondary-btn" href={mapsUrl(nextClient.address, data.settings.mapsApp)} target="_blank" rel="noreferrer">
+                Directions
               </a>
             ) : null}
             <button type="button" className="primary-btn" onClick={() => onOpen({ type: 'walk', id: next.id })}>
@@ -180,7 +180,7 @@ export function TodayScreen({
 
       <div className="stack">
         {stops.length > 1 ? (
-          <a className="secondary-btn" href={routeUrl(stops)} target="_blank" rel="noreferrer">
+          <a className="secondary-btn" href={routeUrl(stops, data.settings.mapsApp)} target="_blank" rel="noreferrer">
             Route for the {stops.length} walks left
           </a>
         ) : null}

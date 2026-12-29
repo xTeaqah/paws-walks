@@ -115,8 +115,8 @@ export function WalkDetailScreen({
             </a>
           ) : null}
           {client?.address ? (
-            <a className="secondary-btn" href={mapsUrl(client.address)} target="_blank" rel="noreferrer">
-              Maps
+            <a className="secondary-btn" href={mapsUrl(client.address, data.settings.mapsApp)} target="_blank" rel="noreferrer">
+              Directions
             </a>
           ) : null}
         </div>

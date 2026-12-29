@@ -53,7 +53,11 @@ export function ClientFormScreen({
         </label>
         <label>
           Address
-          <input value={client.address} onChange={(event) => update({ address: event.target.value })} />
+          <input
+            value={client.address}
+            onChange={(event) => update({ address: event.target.value })}
+            placeholder="Street, town and postcode"
+          />
         </label>
         <label>
           Access notes

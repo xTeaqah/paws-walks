@@ -1,4 +1,4 @@
-import type { AppData, Client, Walk } from '../types'
+import type { AppData, Client, Walk, MapsApp } from '../types'
 
 export function getClient(data: AppData, id: string): Client | undefined {
   return data.clients.find((client) => client.id === id)
@@ -9,8 +9,12 @@ export function dogNames(client?: Client): string {
   return client.dogs.map((dog) => dog.name || 'Unnamed dog').join(' & ')
 }
 
-export function mapsUrl(address: string): string {
-  return `https://maps.apple.com/?q=${encodeURIComponent(address)}`
+/** Driving directions from where the walker is now to one address. */
+export function mapsUrl(address: string, app: MapsApp): string {
+  const to = encodeURIComponent(address)
+  return app === 'google'
+    ? `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${to}`
+    : `https://maps.apple.com/?daddr=${to}&dirflg=d`
 }
 
 export function telUrl(phone: string): string {
@@ -73,12 +77,15 @@ export function smsUrl(phone: string, message: string): string {
   return `sms:${phone.replace(/[^\d+]/g, '')}&body=${encodeURIComponent(message)}`
 }
 
-/** Driving route through every stop, in walk order. Google Maps is used because Apple Maps links take one stop. */
-export function routeUrl(addresses: string[]): string {
+/** Driving route through every stop, in walk order. Apple Maps needs iOS 18.4 or later for several stops. */
+export function routeUrl(addresses: string[], app: MapsApp): string {
   const stops = addresses.filter((address, index) => address && address !== addresses[index - 1])
-  const params = new URLSearchParams({ api: '1', travelmode: 'driving', destination: stops[stops.length - 1] ?? '' })
-  if (stops.length > 1) params.set('waypoints', stops.slice(0, -1).join('|'))
-  return `https://www.google.com/maps/dir/?${params}`
+  const last = stops[stops.length - 1] ?? ''
+  if (stops.length < 2) return mapsUrl(last, app)
+  const between = stops.slice(0, -1).map(encodeURIComponent)
+  return app === 'google'
+    ? `${mapsUrl(last, app)}&waypoints=${between.join('%7C')}`
+    : `https://maps.apple.com/directions?destination=${encodeURIComponent(last)}${between.map((stop) => `&waypoint=${stop}`).join('')}&mode=driving`
 }
 
 /** Finished, unpaid walks that are not on an invoice yet. */

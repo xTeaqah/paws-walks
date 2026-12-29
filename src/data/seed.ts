@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS: Settings = {
   invoiceDays: 14,
   mileageRate: 0.45,
   reminderMinutes: 30,
+  mapsApp: 'apple',
   timezone: '',
 }
 
