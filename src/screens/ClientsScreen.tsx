@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { agreementStatus, clientBalance, dogNames } from '../lib/lookup'
 import { formatMoney } from '../lib/money'
+import { isDropIn } from '../lib/visits'
 import { useStore } from '../state/store'
 import type { Overlay } from '../types'
 
@@ -64,6 +65,7 @@ export function ClientsScreen({
                 <span>{dogNames(client)}</span>
                 <span>{client.address || 'No address yet'}</span>
                 <div className="tag-row">
+                  {isDropIn(client) ? <em className="visit-tag">Drop-in</em> : null}
                   <em className={status === 'signed' ? 'signed' : 'owed'}>
                     {status === 'signed'
                       ? 'Agreement signed'

@@ -3,12 +3,11 @@ import { addDays, formatDateRange, formatDayLabel, formatShortDate, formatTime, 
 import { clientBalance, dogNames, getClient, mapsUrl, routeUrl, telUrl, vaccinationsDue } from '../lib/lookup'
 import { formatMoney } from '../lib/money'
 import { sortWalks } from '../lib/schedule'
+import { visitWord } from '../lib/visits'
 import { useStore } from '../state/store'
 import { Icon } from '../components/Icon'
 import { WalkCard } from '../components/WalkCard'
 import type { CustomerRequest, Overlay } from '../types'
-
-const REQUEST_TITLE = { book: 'Wants a walk', move: 'Wants to move a walk', cancel: 'Wants to cancel' }
 
 export function TodayScreen({
   onOpen,
@@ -73,7 +72,13 @@ export function TodayScreen({
         const original = data.walks.find((walk) => walk.id === request.walkId)
         return (
           <article key={request.id} className="hero-card slim request-card">
-            <p className="eyebrow">{REQUEST_TITLE[request.type]}</p>
+            <p className="eyebrow">
+              {request.type === 'book'
+                ? `Wants a ${visitWord(from)}`
+                : request.type === 'move'
+                  ? `Wants to move a ${visitWord(original)}`
+                  : 'Wants to cancel'}
+            </p>
             <h2>{from?.name ?? 'Customer'}</h2>
             {request.type === 'move' && original ? (
               <p className="muted">
@@ -124,7 +129,7 @@ export function TodayScreen({
           <strong>{remaining.length}</strong>
         </article>
         <article className="stat-card">
-          <span>Walked</span>
+          <span>Earned</span>
           <strong>{formatMoney(collectedToday, data.settings.currency)}</strong>
         </article>
         <article className="stat-card">
@@ -135,7 +140,7 @@ export function TodayScreen({
 
       {next && nextClient ? (
         <article className="hero-card">
-          <p className="eyebrow">Next walk</p>
+          <p className="eyebrow">Next {visitWord(next)}</p>
           <h2>{dogNames(nextClient)}</h2>
           <p>{nextClient.name}</p>
           <p className="muted">{nextClient.address}</p>
@@ -163,19 +168,19 @@ export function TodayScreen({
         </article>
       ) : (
         <article className="empty-card">
-          <h2>{walks.length ? 'All walks done' : dayOff ? 'Enjoy your holiday' : 'No walks today'}</h2>
+          <h2>{walks.length ? 'All done' : dayOff ? 'Enjoy your holiday' : 'Nothing booked today'}</h2>
           <p className="muted">
             {walks.length
               ? 'Nice work. Check Money if anyone still needs to pay.'
               : dayOff
-                ? `Regular walks are off, ${formatDateRange(dayOff.from, dayOff.to)}.`
-                : 'Add a walk or set up regular weekly visits.'}
+                ? `Regular visits are off, ${formatDateRange(dayOff.from, dayOff.to)}.`
+                : 'Add a visit or set up regular weekly ones.'}
           </p>
         </article>
       )}
 
       <div className="section-head">
-        <h2>Today’s walks</h2>
+        <h2>Today’s visits</h2>
         <button type="button" className="text-btn" onClick={() => onOpen({ type: 'walk-form', date: today })}>
           Add
         </button>
@@ -184,7 +189,7 @@ export function TodayScreen({
       <div className="stack">
         {stops.length > 1 ? (
           <a className="secondary-btn" href={routeUrl(stops, data.settings.mapsApp)} target="_blank" rel="noreferrer">
-            Route for the {stops.length} walks left
+            Route for the {stops.length} visits left
           </a>
         ) : null}
         {walks.length ? (

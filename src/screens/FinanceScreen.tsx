@@ -3,6 +3,7 @@ import { addDays, formatShortDate, monthKey, startOfWeek, toISODate } from '../l
 import { getClient } from '../lib/lookup'
 import { formatMoney } from '../lib/money'
 import { sortWalks } from '../lib/schedule'
+import { visitWord } from '../lib/visits'
 import { useStore } from '../state/store'
 import type { Overlay } from '../types'
 
@@ -48,7 +49,7 @@ export function FinanceScreen({
       date: walk.date,
       label: getClient(data, walk.clientId)?.name ?? 'Walk',
       amount: walk.price,
-      kind: walk.payment === 'paid' ? 'Paid walk' : 'Unpaid walk',
+      kind: `${walk.payment === 'paid' ? 'Paid' : 'Unpaid'} ${visitWord(walk)}`,
     }))
     const costs = expenses.map((expense) => ({
       id: expense.id,
@@ -133,7 +134,7 @@ export function FinanceScreen({
             </button>
           ))
         ) : (
-          <p className="muted">Turn finished walks into an invoice you can send as a link.</p>
+          <p className="muted">Turn finished visits into an invoice you can send as a link.</p>
         )}
       </div>
 
@@ -166,7 +167,7 @@ export function FinanceScreen({
       </div>
 
       <div className="section-head">
-        <h2>Unpaid walks</h2>
+        <h2>Unpaid visits</h2>
       </div>
       <div className="stack">
         {unpaidWalks.length ? (
@@ -175,7 +176,7 @@ export function FinanceScreen({
               <div>
                 <strong>{getClient(data, walk.clientId)?.name ?? 'Walk'}</strong>
                 <span>
-                  {formatShortDate(walk.date)} · {formatMoney(walk.price, data.settings.currency)}
+                  {formatShortDate(walk.date)} {visitWord(walk)} · {formatMoney(walk.price, data.settings.currency)}
                 </span>
               </div>
               <button

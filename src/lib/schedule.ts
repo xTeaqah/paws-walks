@@ -43,6 +43,7 @@ export function walkFromRecurring(item: RecurringWalk, date: string): Walk {
     payment: 'unpaid',
     notes: '',
     recurringId: item.id,
+    ...(item.visitType ? { visitType: item.visitType } : {}),
   }
 }
 

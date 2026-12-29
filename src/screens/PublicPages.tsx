@@ -3,7 +3,8 @@ import { request } from '../lib/api'
 import { photoUrl } from '../lib/device'
 import { formatDateRange, formatDayLabel, formatShortDate, formatTime, toISODate } from '../lib/dates'
 import { formatMoney } from '../lib/money'
-import type { CurrencyCode, InvoiceLine, WalkReport } from '../types'
+import { isDropIn, visitWord } from '../lib/visits'
+import type { CurrencyCode, InvoiceLine, VisitType, WalkReport } from '../types'
 
 // Pages customers open from a link. They only ever receive what the server chooses to send.
 
@@ -87,7 +88,7 @@ export function InvoicePublic({ token }: { token: string }) {
         ) : null}
       </article>
       <section className="detail-block">
-        <h3>Walks</h3>
+        <h3>Visits</h3>
         {page.lines.map((line, index) => (
           <p key={index} className="split-line">
             <span>
@@ -112,6 +113,7 @@ export function InvoicePublic({ token }: { token: string }) {
 }
 
 interface ReportPage {
+  visitType?: VisitType
   businessName: string
   walkerName: string
   dogs: string
@@ -130,6 +132,9 @@ const REPORT_LABELS: [keyof WalkReport, string][] = [
   ['poo', 'Had a poo'],
   ['water', 'Drank water'],
   ['treats', 'Had treats'],
+  ['fed', 'Had their meal'],
+  ['play', 'Had playtime'],
+  ['meds', 'Had their medication'],
 ]
 
 export function ReportPublic({ token }: { token: string }) {
@@ -147,16 +152,16 @@ export function ReportPublic({ token }: { token: string }) {
           <p className="eyebrow">{page.businessName}</p>
           <h1>{page.dogs}</h1>
           <p className="muted">
-            {formatDayLabel(page.date)} · {minutes} min walk
+            {formatDayLabel(page.date)} · {minutes} min {visitWord(page)}
           </p>
         </div>
       </header>
       {page.photoIds.map((id) => (
-        <img key={id} className="report-photo" src={photoUrl(id)} alt={`${page.dogs} on their walk`} />
+        <img key={id} className="report-photo" src={photoUrl(id)} alt={`${page.dogs} on their ${visitWord(page)}`} />
       ))}
       {ticks.length ? (
         <section className="detail-block">
-          <h3>On this walk</h3>
+          <h3>On this {isDropIn(page) ? 'visit' : 'walk'}</h3>
           <div className="chip-row">
             {ticks.map(([id, label]) => (
               <span key={id} className="chip on">
@@ -177,6 +182,7 @@ export function ReportPublic({ token }: { token: string }) {
 }
 
 interface PortalWalk {
+  visitType?: VisitType
   id: string
   date: string
   startTime: string
@@ -184,6 +190,7 @@ interface PortalWalk {
 }
 
 interface PortalPage {
+  visitType?: VisitType
   businessName: string
   currency: CurrencyCode
   clientName: string
@@ -195,7 +202,7 @@ interface PortalPage {
   requests: { id: string; type: 'book' | 'move' | 'cancel'; date: string; startTime: string; walkId?: string }[]
 }
 
-const REQUEST_LABEL = { book: 'New walk', move: 'Move to', cancel: 'Cancel' }
+const REQUEST_LABEL = { book: 'New visit', move: 'Move to', cancel: 'Cancel' }
 
 export function PortalPublic({ token }: { token: string }) {
   const { page, error, reload } = usePublic<PortalPage>(`/api/public/portal/${token}`)
@@ -265,25 +272,25 @@ export function PortalPublic({ token }: { token: string }) {
         <div>
           <p className="eyebrow">{page.businessName}</p>
           <h1>{page.dogs}</h1>
-          <p className="muted">Walks for {page.clientName}</p>
+          <p className="muted">Visits for {page.clientName}</p>
         </div>
       </header>
       {page.away?.length ? (
         <p className="note portal-message">
           <strong>We are away {page.away.map((item) => formatDateRange(item.from, item.to)).join(', ')}.</strong> Regular
-          walks are off on those days.
+          visits are off on those days.
         </p>
       ) : null}
       {message ? <p className="note portal-message">{message}</p> : null}
 
       {form?.type === 'book' ? (
         <section className="detail-block">
-          <h3>Request a walk</h3>
+          <h3>Request a {visitWord(page)}</h3>
           {requestForm}
         </section>
       ) : (
         <button type="button" className="primary-btn wide" onClick={() => openForm({ type: 'book' })}>
-          Request a walk
+          Request a {visitWord(page)}
         </button>
       )}
 
@@ -300,7 +307,7 @@ export function PortalPublic({ token }: { token: string }) {
                   <strong>
                     {formatDayLabel(item.date)}, {formatTime(item.startTime)}
                   </strong>
-                  <span>Requested walk</span>
+                  <span>Requested {visitWord(page)}</span>
                 </article>
               ))}
           </div>
@@ -319,7 +326,9 @@ export function PortalPublic({ token }: { token: string }) {
                 <strong>
                   {formatDayLabel(walk.date)}, {formatTime(walk.startTime)}
                 </strong>
-                <span>{walk.durationMin} min</span>
+                <span>
+                  {walk.durationMin} min {visitWord(walk)}
+                </span>
                 {waiting ? (
                   <em className="owed">
                     {REQUEST_LABEL[waiting.type]}
@@ -342,7 +351,7 @@ export function PortalPublic({ token }: { token: string }) {
                       className="secondary-btn"
                       disabled={busy}
                       onClick={() => {
-                        if (confirm('Ask to cancel this walk?')) void send({ type: 'cancel', walkId: walk.id })
+                        if (confirm(`Ask to cancel this ${visitWord(walk)}?`)) void send({ type: 'cancel', walkId: walk.id })
                       }}
                     >
                       Cancel
@@ -353,7 +362,7 @@ export function PortalPublic({ token }: { token: string }) {
             )
           })
         ) : (
-          <p className="muted">No walks booked yet.</p>
+          <p className="muted">Nothing booked yet.</p>
         )}
       </div>
 
@@ -379,7 +388,7 @@ export function PortalPublic({ token }: { token: string }) {
       {page.reports.length ? (
         <>
           <div className="section-head">
-            <h2>Walk reports</h2>
+            <h2>Visit reports</h2>
           </div>
           <div className="stack">
             {page.reports.map((item) => (

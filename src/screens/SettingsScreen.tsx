@@ -96,7 +96,7 @@ export function SettingsScreen({
           />
         </label>
         <label>
-          Remind me before a walk (minutes, 0 for never)
+          Remind me before a visit (minutes, 0 for never)
           <input
             type="number"
             inputMode="decimal"

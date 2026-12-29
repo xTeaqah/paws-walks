@@ -38,6 +38,7 @@ import {
   setSyncedAt,
   setUnsavedEdits,
 } from '../lib/storage'
+import { switchVisits } from '../lib/visits'
 import type {
   AgreementInvite,
   AgreementTemplate,
@@ -324,12 +325,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       prepareLink,
       finishLink,
       saveClient: (client) =>
-        update((current) => ({
-          ...current,
-          clients: current.clients.some((item) => item.id === client.id)
-            ? current.clients.map((item) => (item.id === client.id ? client : item))
-            : [...current.clients, client],
-        })),
+        update((current) => {
+          const previous = current.clients.find((item) => item.id === client.id)
+          if (!previous) return { ...current, clients: [...current.clients, client] }
+          const next = {
+            ...current,
+            clients: current.clients.map((item) => (item.id === client.id ? client : item)),
+          }
+          return previous.visitType === client.visitType
+            ? next
+            : switchVisits(next, client.id, client.visitType, toISODate(new Date()))
+        }),
       deleteClient: (id) =>
         update((current) => ({
           ...current,
@@ -377,6 +383,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               status: 'scheduled',
               payment: 'unpaid',
               notes: request.note,
+              ...(client.visitType ? { visitType: client.visitType } : {}),
             }),
           }
         })
@@ -517,6 +524,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       newWalk: (partial) => ({
         id: createId('wk'),
         clientId: partial?.clientId ?? data.clients[0]?.id ?? '',
+        visitType: partial?.clientId
+          ? data.clients.find((client) => client.id === partial.clientId)?.visitType
+          : data.clients[0]?.visitType,
         date: partial?.date ?? toISODate(new Date()),
         startTime: partial?.startTime ?? '09:00',
         durationMin: partial?.durationMin ?? data.settings.defaultDuration,
@@ -535,6 +545,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       newRecurring: () => ({
         id: createId('rc'),
         clientId: data.clients[0]?.id ?? '',
+        visitType: data.clients[0]?.visitType,
         weekday: 1,
         startTime: '09:00',
         durationMin: data.settings.defaultDuration,

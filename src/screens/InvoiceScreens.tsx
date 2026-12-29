@@ -5,6 +5,7 @@ import { addDays, formatShortDate, toISODate } from '../lib/dates'
 import { createId } from '../lib/ids'
 import { dogNames, getClient, publicLink, smsUrl, walksToInvoice } from '../lib/lookup'
 import { formatMoney } from '../lib/money'
+import { visitWord } from '../lib/visits'
 import { useStore } from '../state/store'
 import type { Invoice } from '../types'
 
@@ -44,7 +45,7 @@ export function InvoiceFormScreen({
       walkIds: walks.map((walk) => walk.id),
       lines: walks.map((walk) => ({
         date: walk.date,
-        description: `${walk.durationMin} min walk · ${dogNames(client)}`,
+        description: `${walk.durationMin} min ${visitWord(walk)} · ${dogNames(client)}`,
         amount: walk.price,
       })),
       total,
@@ -59,7 +60,7 @@ export function InvoiceFormScreen({
       {!billable.length ? (
         <article className="empty-card">
           <h2>Nothing to invoice</h2>
-          <p className="muted">Walks appear here once they are marked done and still unpaid.</p>
+          <p className="muted">Visits appear here once they are marked done and still unpaid.</p>
         </article>
       ) : (
         <form
@@ -85,7 +86,7 @@ export function InvoiceFormScreen({
             <input type="date" min={today} value={dueDate} onChange={(event) => setDueDate(event.target.value)} required />
           </label>
           <section className="detail-block">
-            <h3>Walks to include</h3>
+            <h3>Visits to include</h3>
             <div className="stack">
               {available.map((walk) => (
                 <label key={walk.id} className="tick-row">
@@ -99,7 +100,7 @@ export function InvoiceFormScreen({
                     }
                   />
                   <span>
-                    {formatShortDate(walk.date)} · {walk.durationMin} min · {money(walk.price)}
+                    {formatShortDate(walk.date)} · {walk.durationMin} min {visitWord(walk)} · {money(walk.price)}
                   </span>
                 </label>
               ))}
@@ -165,7 +166,7 @@ export function InvoiceScreen({ id, onClose }: { id: string; onClose: () => void
       </article>
 
       <section className="detail-block">
-        <h3>Walks</h3>
+        <h3>Visits</h3>
         {invoice.lines.map((line, index) => (
           <p key={index} className="split-line">
             <span>
@@ -191,7 +192,7 @@ export function InvoiceScreen({ id, onClose }: { id: string; onClose: () => void
           type="button"
           className="danger-btn"
           onClick={() => {
-            if (confirm(`Delete ${invoice.number}? Its link will stop working and the walks can be invoiced again.`)) {
+            if (confirm(`Delete ${invoice.number}? Its link will stop working and the visits can be invoiced again.`)) {
               deleteRecord('invoices', invoice.id)
               onClose()
             }

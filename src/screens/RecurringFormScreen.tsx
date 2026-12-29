@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { WEEKDAYS_LONG } from '../lib/dates'
 import { useStore } from '../state/store'
 import { Sheet } from '../components/Sheet'
+import { VisitTypeField } from '../components/VisitTypeField'
 import type { RecurringWalk } from '../types'
 
 export function RecurringFormScreen({
@@ -18,7 +19,7 @@ export function RecurringFormScreen({
   const update = (patch: Partial<RecurringWalk>) => setItem((current) => ({ ...current, ...patch }))
 
   return (
-    <Sheet title={existing ? 'Edit regular walk' : 'Regular walk'} onClose={onClose}>
+    <Sheet title={existing ? 'Edit regular visit' : 'Regular visit'} onClose={onClose}>
       <form
         className="form"
         onSubmit={(event) => {
@@ -34,7 +35,11 @@ export function RecurringFormScreen({
             value={item.clientId}
             onChange={(event) => {
               const client = data.clients.find((entry) => entry.id === event.target.value)
-              update({ clientId: event.target.value, price: client?.rate ?? item.price })
+              update({
+                clientId: event.target.value,
+                price: client?.rate ?? item.price,
+                visitType: client?.visitType,
+              })
             }}
           >
             {data.clients.map((client) => (
@@ -44,6 +49,7 @@ export function RecurringFormScreen({
             ))}
           </select>
         </label>
+        <VisitTypeField label="Type" value={item.visitType} onChange={(visitType) => update({ visitType })} />
         <label>
           Weekday
           <select
@@ -82,7 +88,7 @@ export function RecurringFormScreen({
           />
         </label>
         <button type="submit" className="primary-btn" disabled={!data.clients.length}>
-          Save regular walk
+          Save regular visit
         </button>
         {existing ? (
           <button
@@ -93,7 +99,7 @@ export function RecurringFormScreen({
               onClose()
             }}
           >
-            Remove regular walk
+            Remove regular visit
           </button>
         ) : null}
       </form>

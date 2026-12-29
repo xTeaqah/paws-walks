@@ -14,8 +14,13 @@ export interface Dog {
   microchip?: string
 }
 
+/** A visit is a walk unless it says otherwise. A drop-in is time with the dogs in their own home. */
+export type VisitType = 'dropin'
+
 export interface Client {
   id: string
+  /** What this client usually books. */
+  visitType?: VisitType
   name: string
   phone: string
   email: string
@@ -39,10 +44,14 @@ export interface WalkReport {
   poo?: boolean
   water?: boolean
   treats?: boolean
+  fed?: boolean
+  play?: boolean
+  meds?: boolean
 }
 
 export interface Walk {
   id: string
+  visitType?: VisitType
   clientId: string
   date: string
   startTime: string
@@ -62,6 +71,7 @@ export interface Walk {
 
 export interface RecurringWalk {
   id: string
+  visitType?: VisitType
   clientId: string
   weekday: number
   startTime: string

@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { createId } from '../lib/ids'
 import { useStore } from '../state/store'
 import { Sheet } from '../components/Sheet'
+import { VisitTypeField } from '../components/VisitTypeField'
+import { toISODate } from '../lib/dates'
+import { visitsToSwitch, visitWord } from '../lib/visits'
 import type { Client, Dog } from '../types'
 
 export function ClientFormScreen({
@@ -16,6 +19,9 @@ export function ClientFormScreen({
   const { data, newClient, saveClient } = useStore()
   const existing = data.clients.find((client) => client.id === id)
   const [client, setClient] = useState<Client>(existing ?? newClient())
+
+  const typeChanged = Boolean(existing) && existing?.visitType !== client.visitType
+  const switching = typeChanged ? visitsToSwitch(data, client.id, client.visitType, toISODate(new Date())).length : 0
 
   const update = (patch: Partial<Client>) => setClient((current) => ({ ...current, ...patch }))
   const updateDog = (dogId: string, patch: Partial<Dog>) =>
@@ -81,8 +87,21 @@ export function ClientFormScreen({
             <input value={client.keyLabel ?? ''} onChange={(event) => update({ keyLabel: event.target.value })} />
           </label>
         ) : null}
+        <VisitTypeField
+          label="Usual visit"
+          value={client.visitType}
+          onChange={(visitType) => update({ visitType })}
+        />
+        {typeChanged ? (
+          <p className="note">
+            {switching
+              ? `${switching} upcoming ${switching === 1 ? 'visit' : 'visits'} and any regular bookings will change to ${visitWord(client)}s.`
+              : `New visits will be ${visitWord(client)}s.`}{' '}
+            Prices already booked stay the same. Finished visits do not change.
+          </p>
+        ) : null}
         <label>
-          Walk rate
+          Price per {visitWord(client)}
           <input
             type="number"
             min="0"

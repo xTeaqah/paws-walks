@@ -61,6 +61,9 @@ const toMinutes = (time) => {
 const dogNames = (client) =>
   (client?.dogs ?? []).map((dog) => dog.name).filter(Boolean).join(' & ') || 'your dog'
 
+const isDropIn = (visit) => visit?.visitType === 'dropin'
+const visitWord = (visit) => (isDropIn(visit) ? 'drop-in' : 'walk')
+
 export async function createExtras({ store, authorized, send, readBody, sendPush = webpush.sendNotification }) {
   const challenges = new Map()
 
@@ -112,7 +115,7 @@ export async function createExtras({ store, authorized, send, readBody, sendPush
         const id = `walk:${walk.id}:${walk.startTime}`
         if (wait <= 0 || wait > lead || sent[id]) continue
         const client = data.clients.find((item) => item.id === walk.clientId)
-        due.push([id, `${dogNames(client)} in ${wait} min`, `${walk.startTime} · ${client?.address || client?.name || ''}`])
+        due.push([id, `${isDropIn(walk) ? 'Drop-in: ' : ''}${dogNames(client)} in ${wait} min`, `${walk.startTime} · ${client?.address || client?.name || ''}`])
       }
     }
 
@@ -347,6 +350,7 @@ export async function createExtras({ store, authorized, send, readBody, sendPush
       businessName: data.settings.businessName,
       walkerName: data.settings.walkerName,
       dogs: dogNames(client),
+      visitType: walk.visitType,
       date: walk.date,
       startTime: walk.startTime,
       durationMin: walk.durationMin,
@@ -385,6 +389,7 @@ export async function createExtras({ store, authorized, send, readBody, sendPush
       currency: data.settings.currency,
       clientName: client.name,
       dogs: dogNames(client),
+      visitType: client.visitType,
       today,
       away: ownHolidays(data)
         .filter((item) => item.to >= today)
@@ -394,7 +399,7 @@ export async function createExtras({ store, authorized, send, readBody, sendPush
         .filter((walk) => walk.status === 'scheduled' && walk.date >= today)
         .sort(byDate)
         .slice(0, 20)
-        .map(({ id, date, startTime, durationMin }) => ({ id, date, startTime, durationMin })),
+        .map(({ id, visitType, date, startTime, durationMin }) => ({ id, visitType, date, startTime, durationMin })),
       reports: mine
         .filter((walk) => walk.reportToken)
         .sort(byDate)
@@ -426,12 +431,14 @@ export async function createExtras({ store, authorized, send, readBody, sendPush
     const type = body.type
     let { date, startTime } = body
     let walkId
+    let visit = client
     if (type === 'cancel' || type === 'move') {
       const walk = data.walks.find(
         (item) => item.id === body.walkId && item.clientId === client.id && item.status === 'scheduled',
       )
-      if (!walk) throw new HttpError(404, 'That walk is no longer booked.')
+      if (!walk) throw new HttpError(404, 'That visit is no longer booked.')
       walkId = walk.id
+      visit = walk
       if (type === 'cancel') ({ date, startTime } = walk)
     } else if (type !== 'book') {
       throw new HttpError(400, 'Unknown request.')
@@ -459,11 +466,15 @@ export async function createExtras({ store, authorized, send, readBody, sendPush
         throw new HttpError(429, 'You already have several requests waiting for a reply.')
       }
       if (walkId && waiting.some((item) => item.walkId === walkId)) {
-        throw new HttpError(409, 'You have already sent a request about this walk.')
+        throw new HttpError(409, 'You have already sent a request about this visit.')
       }
       return { items: [...current.items, request].slice(-300) }
     })
-    const verb = { book: 'would like a walk', move: 'would like to move a walk to', cancel: 'would like to cancel' }[type]
+    const verb = {
+      book: `would like a ${visitWord(visit)}`,
+      move: `would like to move a ${visitWord(visit)} to`,
+      cancel: `would like to cancel a ${visitWord(visit)}`,
+    }[type]
     void notify(`Request from ${client.name}`, `${client.name} ${verb}: ${date} at ${startTime}`).catch(() => {})
     return { ok: true }
   }

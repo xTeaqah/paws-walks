@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '../state/store'
 import { Sheet } from '../components/Sheet'
+import { VisitTypeField } from '../components/VisitTypeField'
 import { formatDateRange } from '../lib/dates'
 import { holidayFor } from '../lib/holidays'
 import type { Walk } from '../types'
@@ -33,7 +34,7 @@ export function WalkFormScreen({
   const update = (patch: Partial<Walk>) => setWalk((current) => ({ ...current, ...patch }))
 
   return (
-    <Sheet title={existing ? 'Edit walk' : 'Add walk'} onClose={onClose}>
+    <Sheet title={existing ? 'Edit visit' : 'Add visit'} onClose={onClose}>
       <form
         className="form"
         onSubmit={(event) => {
@@ -49,7 +50,11 @@ export function WalkFormScreen({
             value={walk.clientId}
             onChange={(event) => {
               const client = data.clients.find((item) => item.id === event.target.value)
-              update({ clientId: event.target.value, price: client?.rate ?? walk.price })
+              update({
+                clientId: event.target.value,
+                price: client?.rate ?? walk.price,
+                visitType: client?.visitType,
+              })
             }}
           >
             {data.clients.map((client) => (
@@ -59,6 +64,7 @@ export function WalkFormScreen({
             ))}
           </select>
         </label>
+        <VisitTypeField label="Type" value={walk.visitType} onChange={(visitType) => update({ visitType })} />
         <label>
           Date
           <input type="date" value={walk.date} onChange={(event) => update({ date: event.target.value })} />
@@ -98,9 +104,9 @@ export function WalkFormScreen({
           <textarea value={walk.notes} onChange={(event) => update({ notes: event.target.value })} />
         </label>
         <button type="submit" className="primary-btn" disabled={!data.clients.length}>
-          Save walk
+          Save visit
         </button>
-        {!data.clients.length ? <p className="muted">Add a client before booking a walk.</p> : null}
+        {!data.clients.length ? <p className="muted">Add a client before booking a visit.</p> : null}
       </form>
     </Sheet>
   )

@@ -3,6 +3,7 @@ import { deletePhoto, photoUrl, shareLink, uploadPhoto } from '../lib/device'
 import { formatDayLabel, formatTime } from '../lib/dates'
 import { dogNames, getClient, mapsUrl, publicLink, telUrl } from '../lib/lookup'
 import { formatMoney } from '../lib/money'
+import { isDropIn, visitTitle, visitWord } from '../lib/visits'
 import { useStore } from '../state/store'
 import { Sheet } from '../components/Sheet'
 import type { Overlay, Walk, WalkReport } from '../types'
@@ -12,6 +13,12 @@ const REPORT_ITEMS: { id: keyof WalkReport; label: string }[] = [
   { id: 'poo', label: 'Poo' },
   { id: 'water', label: 'Water' },
   { id: 'treats', label: 'Treats' },
+]
+
+const DROP_IN_ITEMS: typeof REPORT_ITEMS = [
+  { id: 'fed', label: 'Fed' },
+  { id: 'play', label: 'Playtime' },
+  { id: 'meds', label: 'Medication' },
 ]
 
 function Elapsed({ since }: { since: string }) {
@@ -50,8 +57,8 @@ export function WalkDetailScreen({
 
   if (!walk) {
     return (
-      <Sheet title="Walk" onClose={onClose}>
-        <p>This walk is no longer on the schedule.</p>
+      <Sheet title="Visit" onClose={onClose}>
+        <p>This visit is no longer on the schedule.</p>
       </Sheet>
     )
   }
@@ -81,7 +88,7 @@ export function WalkDetailScreen({
     const token = walk.reportToken ?? crypto.randomUUID()
     if (!walk.reportToken) change({ reportToken: token })
     const link = publicLink('report', token, data.settings.publicBaseUrl)
-    const result = await shareLink('Walk report', `Here is how ${dogNames(client)} got on today.`, link)
+    const result = await shareLink(`${visitTitle(walk)} report`, `Here is how ${dogNames(client)} got on today.`, link)
     if (result === 'copied') setMessage('Report link copied. Paste it into a message to your customer.')
   }
 
@@ -89,7 +96,7 @@ export function WalkDetailScreen({
 
   return (
     <Sheet
-      title="Walk"
+      title={visitTitle(walk)}
       onClose={onClose}
       action={
         <button type="button" className="text-btn" onClick={() => onOpen({ type: 'walk-form', id: walk.id })}>
@@ -104,7 +111,7 @@ export function WalkDetailScreen({
         </h2>
         <p>{client?.name}</p>
         <p className="muted">
-          {walk.durationMin} min · {formatMoney(walk.price, data.settings.currency)}
+          {walk.durationMin} min {visitWord(walk)} · {formatMoney(walk.price, data.settings.currency)}
         </p>
         {client?.keyHeld ? <p className="note">You hold a key{client.keyLabel ? `: ${client.keyLabel}` : ''}</p> : null}
         {client?.accessNotes ? <p className="note">{client.accessNotes}</p> : null}
@@ -124,7 +131,7 @@ export function WalkDetailScreen({
 
       {walk.status === 'cancelled' ? (
         <section className="detail-block">
-          <h3>This walk is cancelled</h3>
+          <h3>This {visitWord(walk)} is cancelled</h3>
           <button type="button" className="secondary-btn" onClick={() => change({ status: 'scheduled' })}>
             Put it back on the schedule
           </button>
@@ -134,11 +141,11 @@ export function WalkDetailScreen({
           <section className="detail-block">
             {walk.status === 'scheduled' && walk.startedAt ? (
               <p className="split-line">
-                <span>Walk in progress</span>
+                <span>{visitTitle(walk)} in progress</span>
                 <Elapsed since={walk.startedAt} />
               </p>
             ) : (
-              <h3>{walk.status === 'completed' ? 'Walk done' : 'Ready to go?'}</h3>
+              <h3>{walk.status === 'completed' ? `${visitTitle(walk)} done` : 'Ready to go?'}</h3>
             )}
             <div className="stack">
               {walk.status === 'scheduled' && !walk.startedAt ? (
@@ -147,7 +154,7 @@ export function WalkDetailScreen({
                   className="primary-btn"
                   onClick={() => change({ startedAt: new Date().toISOString() })}
                 >
-                  Start walk
+                  Start {visitWord(walk)}
                 </button>
               ) : null}
               {walk.status === 'scheduled' ? (
@@ -161,7 +168,7 @@ export function WalkDetailScreen({
                     })
                   }
                 >
-                  {walk.startedAt ? 'Finish walk' : 'Mark walk done'}
+                  {walk.startedAt ? 'Finish' : 'Mark'} {visitWord(walk)}{walk.startedAt ? '' : ' done'}
                 </button>
               ) : (
                 <button
@@ -178,13 +185,16 @@ export function WalkDetailScreen({
           <section className="detail-block">
             <h3>Report card</h3>
             <div className="chip-row">
-              {REPORT_ITEMS.map((item) => (
+              {[...REPORT_ITEMS, ...(isDropIn(walk) ? DROP_IN_ITEMS : [])].map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   className="chip"
                   aria-pressed={Boolean(walk.report?.[item.id])}
-                  onClick={() => change({ report: { ...walk.report, [item.id]: !walk.report?.[item.id] } })}
+                  onClick={() => {
+                    const report = (current.current ?? walk).report
+                    change({ report: { ...report, [item.id]: !report?.[item.id] } })
+                  }}
                 >
                   {item.label}
                 </button>
@@ -203,7 +213,7 @@ export function WalkDetailScreen({
                       void deletePhoto(photoId).catch(() => {})
                     }}
                   >
-                    <img src={photoUrl(photoId)} alt="From this walk" />
+                    <img src={photoUrl(photoId)} alt="From this visit" />
                   </button>
                 ))}
               </div>
@@ -228,7 +238,7 @@ export function WalkDetailScreen({
                 <textarea
                   value={walk.notes}
                   onChange={(event) => change({ notes: event.target.value })}
-                  placeholder="How did the walk go?"
+                  placeholder={`How did the ${visitWord(walk)} go?`}
                 />
               </label>
               <button type="button" className="primary-btn" disabled={busy} onClick={() => void sendReport()}>
@@ -260,12 +270,12 @@ export function WalkDetailScreen({
             type="button"
             className="danger-btn"
             onClick={() => {
-              if (!confirm('Cancel this walk?')) return
+              if (!confirm(`Cancel this ${visitWord(walk)}?`)) return
               deleteWalk(walk.id)
               onClose()
             }}
           >
-            Cancel walk
+            Cancel {visitWord(walk)}
           </button>
         ) : null}
       </div>

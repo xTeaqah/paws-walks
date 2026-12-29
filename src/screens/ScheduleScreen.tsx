@@ -12,6 +12,7 @@ import {
 } from '../lib/dates'
 import { getClient } from '../lib/lookup'
 import { sortWalks } from '../lib/schedule'
+import { isDropIn } from '../lib/visits'
 import { useStore } from '../state/store'
 import { Icon } from '../components/Icon'
 import { WalkCard } from '../components/WalkCard'
@@ -70,7 +71,7 @@ export function ScheduleScreen({
           className="primary-btn compact"
           onClick={() => onOpen({ type: 'walk-form', date: selected })}
         >
-          Add walk
+          Add visit
         </button>
       </header>
 
@@ -121,7 +122,7 @@ export function ScheduleScreen({
           ))
         ) : isMyDayOff(selected) ? null : (
           <article className="empty-card">
-            <h2>No walks this day</h2>
+            <h2>Nothing booked this day</h2>
             <p className="muted">Add a one-off visit or a regular weekly slot.</p>
           </article>
         )}
@@ -142,7 +143,7 @@ export function ScheduleScreen({
       </div>
 
       <div className="section-head">
-        <h2>Regular walks</h2>
+        <h2>Regular visits</h2>
         <button type="button" className="text-btn" onClick={() => onOpen({ type: 'recurring-form' })}>
           Add
         </button>
@@ -165,7 +166,7 @@ export function ScheduleScreen({
                     {WEEKDAYS[item.weekday]} · {formatTime(item.startTime)}
                   </strong>
                   <span>
-                    {client?.name ?? 'Unknown client'} · {item.durationMin} min
+                    {client?.name ?? 'Unknown client'} · {item.durationMin} min{isDropIn(item) ? ' drop-in' : ''}
                   </span>
                 </button>
               )

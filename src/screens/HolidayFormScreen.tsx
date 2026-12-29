@@ -34,7 +34,7 @@ export function HolidayFormScreen({ id, date, onClose }: { id?: string; date?: s
             value={holiday.clientId ?? ''}
             onChange={(event) => setHoliday({ ...holiday, clientId: event.target.value || undefined })}
           >
-            <option value="">Me (everyone's regular walks)</option>
+            <option value="">Me (everyone's regular visits)</option>
             {data.clients.map((client) => (
               <option key={client.id} value={client.id}>
                 {client.name}
@@ -74,13 +74,13 @@ export function HolidayFormScreen({ id, date, onClose }: { id?: string; date?: s
         </label>
         <p className="muted">
           {regular
-            ? `${regular} regular ${regular === 1 ? 'walk comes' : 'walks come'} off the schedule. Deleting the holiday puts ${regular === 1 ? 'it' : 'them'} back.`
-            : 'No regular walks fall on these days.'}
+            ? `${regular} regular ${regular === 1 ? 'visit comes' : 'visits come'} off the schedule. Deleting the holiday puts ${regular === 1 ? 'it' : 'them'} back.`
+            : 'No regular visits fall on these days.'}
         </p>
         {oneOffs.length ? (
           <div className="alert">
             <strong>
-              {oneOffs.length === 1 ? 'This one-off walk stays booked.' : 'These one-off walks stay booked.'}
+              {oneOffs.length === 1 ? 'This one-off visit stays booked.' : 'These one-off visits stay booked.'}
             </strong>{' '}
             Move or cancel {oneOffs.length === 1 ? 'it' : 'them'} on the schedule if you need to.
             {sortWalks(oneOffs).map((walk) => (
@@ -98,7 +98,7 @@ export function HolidayFormScreen({ id, date, onClose }: { id?: string; date?: s
             type="button"
             className="danger-btn"
             onClick={() => {
-              if (!confirm('Delete this holiday? Regular walks on those days go back on the schedule.')) return
+              if (!confirm('Delete this holiday? Regular visits on those days go back on the schedule.')) return
               deleteRecord('holidays', existing.id)
               onClose()
             }}

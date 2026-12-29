@@ -13,6 +13,7 @@ import {
 import { formatDateTime, formatShortDate, toISODate } from '../lib/dates'
 import { formatMoney } from '../lib/money'
 import { sortWalks } from '../lib/schedule'
+import { visitWord } from '../lib/visits'
 import { useStore } from '../state/store'
 import { Sheet } from '../components/Sheet'
 import { WalkCard } from '../components/WalkCard'
@@ -53,7 +54,7 @@ export function ClientDetailScreen({
     if (!client.portalToken) saveClient({ ...client, portalToken: token })
     const result = await shareLink(
       data.settings.businessName,
-      `See your walks, request changes and find your invoices here:`,
+      `See your visits, request changes and find your invoices here:`,
       publicLink('portal', token, data.settings.publicBaseUrl),
     )
     setLinkCopied(result === 'copied')
@@ -71,8 +72,8 @@ export function ClientDetailScreen({
     >
       <article className="hero-card slim">
         <p className="eyebrow">{dogNames(client)}</p>
-        <h2>{formatMoney(client.rate, data.settings.currency)} / walk</h2>
-        <p className="muted">{owed ? `${formatMoney(owed, data.settings.currency)} outstanding` : 'No unpaid walks'}</p>
+        <h2>{formatMoney(client.rate, data.settings.currency)} / {visitWord(client)}</h2>
+        <p className="muted">{owed ? `${formatMoney(owed, data.settings.currency)} outstanding` : 'Nothing unpaid'}</p>
         <div className="action-row">
           {client.phone ? (
             <a className="secondary-btn" href={telUrl(client.phone)}>
@@ -89,7 +90,7 @@ export function ClientDetailScreen({
             className="primary-btn"
             onClick={() => onOpen({ type: 'walk-form', clientId: client.id })}
           >
-            Book walk
+            Book {visitWord(client)}
           </button>
         </div>
       </article>
@@ -107,7 +108,7 @@ export function ClientDetailScreen({
       <section className="detail-block">
         <h3>Customer page</h3>
         <p className="muted">
-          A private link where {client.name} can see upcoming walks, ask to book, move or cancel, and open invoices and reports.
+          A private link where {client.name} can see upcoming visits, ask to book, move or cancel, and open invoices and reports.
         </p>
         <button type="button" className="secondary-btn" onClick={() => void sharePortal()}>
           {linkCopied ? 'Link copied' : 'Share customer page'}
@@ -252,14 +253,14 @@ export function ClientDetailScreen({
       </section>
 
       <section className="detail-block">
-        <h3>Walk history</h3>
+        <h3>Visit history</h3>
         <div className="stack">
           {history.length ? (
             history.slice(0, 8).map((walk) => (
               <WalkCard key={walk.id} walk={walk} showDate onOpen={(item) => onOpen({ type: 'walk', id: item.id })} />
             ))
           ) : (
-            <p className="muted">No walks yet.</p>
+            <p className="muted">No visits yet.</p>
           )}
         </div>
       </section>
@@ -268,7 +269,7 @@ export function ClientDetailScreen({
         type="button"
         className="danger-btn"
         onClick={() => {
-          if (confirm(`Remove ${client.name} and their walks?`)) {
+          if (confirm(`Remove ${client.name} and their visits?`)) {
             deleteClient(client.id)
             onClose()
           }
