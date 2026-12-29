@@ -66,6 +66,13 @@ export function setSyncedAt(value: string | null): void {
   else localStorage.removeItem(SYNCED_KEY)
 }
 
+/** True when this device holds records of its own that the database may not have. */
+export function hasOwnRecords(data: AppData): boolean {
+  if (hasUnsavedEdits()) return true
+  if (getSyncedAt() || !data.clients.length) return false
+  return JSON.stringify(data.clients) !== JSON.stringify(createSeedData().clients)
+}
+
 /** Keeps the records that lost out when two devices were linked. */
 export function keepReplacedCopy(data: AppData): void {
   localStorage.setItem(REPLACED_KEY, JSON.stringify(data))

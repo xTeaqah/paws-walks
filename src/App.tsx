@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { AppLock } from './components/AppLock'
 import { BottomNav } from './components/BottomNav'
+import { SignInGate } from './components/SignInGate'
 import { AgreementSendScreen } from './screens/AgreementSendScreen'
 import { AgreementSignScreen } from './screens/AgreementSignScreen'
 import { AgreementTemplateScreen } from './screens/AgreementTemplateScreen'
@@ -136,7 +137,9 @@ export default function App() {
   return (
     <StoreProvider>
       <AppLock>
-        <AppShell />
+        <SignInGate>
+          <AppShell />
+        </SignInGate>
       </AppLock>
     </StoreProvider>
   )

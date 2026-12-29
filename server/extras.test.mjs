@@ -155,6 +155,27 @@ test('a passkey signs in, and forged or replayed ones do not', async () => {
   assert.equal(forged.result.body.key, undefined)
 })
 
+test('the password signs in, and guessing is limited', async () => {
+  const login = (password) => call('POST', '/api/password/login', { password })
+  assert.equal((await call('GET', '/api/password')).body.set, false)
+  assert.equal((await login('anything')).status, 404)
+  assert.equal((await call('POST', '/api/password', { password: 'walkies-2026' })).status, 401)
+  assert.equal((await call('POST', '/api/password', { password: 'short' }, { key: KEY })).status, 400)
+  assert.equal((await call('POST', '/api/password', { password: 'walkies-2026' }, { key: KEY })).status, 200)
+  assert.deepEqual((await call('GET', '/api/password')).body, { set: true })
+  const good = await login('walkies-2026')
+  assert.equal(good.status, 200)
+  assert.equal(good.body.key, KEY)
+  const wrong = await Promise.all(Array.from({ length: 14 }, () => login('Walkies-2026')))
+  assert.equal(wrong.filter((item) => item.status === 403).length, 10)
+  assert.equal(wrong.filter((item) => item.status === 429).length, 4)
+  assert.ok(wrong.every((item) => item.body.key === undefined))
+  assert.equal((await login('walkies-2026')).status, 429)
+  assert.equal((await call('POST', '/api/password', { password: 'new-walkies-2026' }, { key: KEY })).status, 200)
+  assert.equal((await login('walkies-2026')).status, 403)
+  assert.equal((await login('new-walkies-2026')).status, 200)
+})
+
 test('reminders are sent once', async (t) => {
   const { createExtras } = await import('./extras.mjs')
   const soon = new Date(Date.now() + 10 * 60_000)

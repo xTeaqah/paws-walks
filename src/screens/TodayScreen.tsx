@@ -15,7 +15,7 @@ export function TodayScreen({
 }: {
   onOpen: (overlay: Overlay) => void
 }) {
-  const { data, syncStatus, requests, answerRequest } = useStore()
+  const { data, passwordSet, requests, answerRequest } = useStore()
   const [answering, setAnswering] = useState('')
   const [requestError, setRequestError] = useState('')
   const today = toISODate(new Date())
@@ -61,9 +61,9 @@ export function TodayScreen({
         </button>
       </header>
 
-      {syncStatus === 'locked' ? (
+      {passwordSet === false ? (
         <button type="button" className="alert sync-banner" onClick={() => onOpen({ type: 'settings' })}>
-          <strong>This device is not backed up.</strong> Tap to link it to your saved records.
+          <strong>Choose a password.</strong> You will need it to open the app on another device.
         </button>
       ) : null}
 

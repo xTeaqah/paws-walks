@@ -1,4 +1,5 @@
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto'
+import { promisify } from 'node:util'
 import {
   generateAuthenticationOptions,
   generateRegistrationOptions,
@@ -10,6 +11,11 @@ import * as webpush from 'web-push'
 const CHALLENGE_MS = 5 * 60_000
 const MAX_PENDING_REQUESTS = 10
 const DAY_MS = 86_400_000
+const PASSWORD_MIN = 8
+const PASSWORD_TRIES = 10
+const PASSWORD_WINDOW_MS = 15 * 60_000
+
+const hashPassword = promisify(scrypt)
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -234,9 +240,47 @@ export async function createExtras({ store, authorized, send, readBody, sendPush
 
   const publicPasskey = new Set(['POST /api/passkey/login/options', 'POST /api/passkey/login/verify'])
 
+  // Password. It is only stored hashed, and guesses are limited across all visitors together.
+
+  let guesses = { count: 0, resetAt: 0 }
+
+  const readPassword = async (req) => {
+    const { password } = await readBody(req)
+    if (typeof password !== 'string' || password.length > 200) throw new HttpError(400, 'Please type a password.')
+    return password
+  }
+
+  const passwordRoutes = {
+    'GET /api/password': async () => ({ set: Boolean(await store.read('password', null)) }),
+    'POST /api/password/login': async (req) => {
+      const password = await readPassword(req)
+      const saved = await store.read('password', null)
+      if (!saved) throw new HttpError(404, 'No password has been chosen yet.')
+      if (guesses.resetAt < Date.now()) guesses = { count: 0, resetAt: Date.now() + PASSWORD_WINDOW_MS }
+      if (guesses.count >= PASSWORD_TRIES) {
+        throw new HttpError(429, 'Too many wrong passwords. Wait 15 minutes, or use another way in.')
+      }
+      // Counted before checking, so guesses sent at the same moment cannot slip past the limit.
+      guesses.count += 1
+      const hash = await hashPassword(password, Buffer.from(saved.salt, 'hex'), 64)
+      if (!timingSafeEqual(hash, Buffer.from(saved.hash, 'hex'))) throw new HttpError(403, 'That password is not right.')
+      guesses.count = 0
+      return { key: (await store.loadConfig()).walkerKey }
+    },
+  }
+
   // Walker routes
 
   const walkerRoutes = {
+    'POST /api/password': async (req) => {
+      const password = await readPassword(req)
+      if (password.length < PASSWORD_MIN) throw new HttpError(400, `Use at least ${PASSWORD_MIN} characters.`)
+      const salt = randomBytes(16)
+      const hash = await hashPassword(password, salt, 64)
+      await store.write('password', { salt: salt.toString('hex'), hash: hash.toString('hex') })
+      guesses = { count: 0, resetAt: 0 }
+      return { ok: true }
+    },
     'GET /api/push/key': async () => ({ key: vapid.publicKey }),
     'POST /api/push/subscribe': async (req) => {
       const { subscription } = await readBody(req)
@@ -422,6 +466,7 @@ export async function createExtras({ store, authorized, send, readBody, sendPush
       if (!publicPasskey.has(name) && !(await authorized(req))) throw new HttpError(401, 'Unauthorized')
       return passkeyRoutes[name](req)
     }
+    if (passwordRoutes[name]) return passwordRoutes[name](req)
     if (walkerRoutes[name]) {
       if (!(await authorized(req))) throw new HttpError(401, 'Unauthorized')
       return walkerRoutes[name](req)

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '../state/store'
 import { BackupPanel } from '../components/BackupPanel'
+import { PasswordPanel } from '../components/PasswordPanel'
 import { SecurityPanel } from '../components/SecurityPanel'
 import { Sheet } from '../components/Sheet'
 import type { CurrencyCode, MapsApp, Settings } from '../types'
@@ -19,6 +20,7 @@ export function SettingsScreen({
 
   return (
     <Sheet title="Settings" onClose={onClose}>
+      <PasswordPanel />
       <BackupPanel />
       <SecurityPanel />
 

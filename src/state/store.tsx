@@ -11,9 +11,11 @@ import {
 import { createSeedData, emptyData } from '../data/seed'
 import {
   ApiError,
+  choosePassword,
   claimPairingCode,
   fetchAppState,
   fetchAppStateWithKey,
+  fetchPasswordSet,
   fetchRequests,
   fetchSignedAgreements,
   replyToRequest,
@@ -66,6 +68,9 @@ interface StoreValue {
   deleteRecord: (kind: RecordKind, id: string) => void
   setInvoicePaid: (id: string, paid: boolean) => void
   syncStatus: SyncStatus
+  /** Null until the server has answered. */
+  passwordSet: boolean | null
+  savePassword: (password: string) => Promise<void>
   prepareLink: (codeOrKey: string) => Promise<PendingLink>
   finishLink: (link: PendingLink, keep: 'remote' | 'local') => Promise<void>
   saveClient: (client: Client) => void
@@ -147,6 +152,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<AppData>(() => hydrate(loadData()))
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('checking')
   const [requests, setRequests] = useState<CustomerRequest[]>([])
+  const [passwordSet, setPasswordSet] = useState<boolean | null>(null)
   const latest = useRef(data)
   const saveTimer = useRef<number | null>(null)
 
@@ -225,6 +231,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, [sync])
 
+  const signedIn = syncStatus === 'saved'
+  useEffect(() => {
+    if (!signedIn || passwordSet) return
+    fetchPasswordSet().then(setPasswordSet, () => {})
+  }, [signedIn, passwordSet])
+
+  const savePassword = useCallback(async (password: string) => {
+    await choosePassword(password)
+    setPasswordSet(true)
+  }, [])
+
   const prepareLink = useCallback(async (codeOrKey: string): Promise<PendingLink> => {
     const entered = codeOrKey.trim()
     const digits = entered.replace(/\s/g, '')
@@ -260,6 +277,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       data,
       requests,
       syncStatus,
+      passwordSet,
+      savePassword,
       prepareLink,
       finishLink,
       saveClient: (client) =>
@@ -480,7 +499,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         price: data.settings.defaultRate,
       }),
     }
-  }, [data, edit, finishLink, prepareLink, requests, syncStatus])
+  }, [data, edit, finishLink, passwordSet, prepareLink, requests, savePassword, syncStatus])
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }

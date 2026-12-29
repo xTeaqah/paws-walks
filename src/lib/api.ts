@@ -91,6 +91,23 @@ export async function claimPairingCode(code: string): Promise<string> {
   return result.key
 }
 
+export async function fetchPasswordSet(): Promise<boolean> {
+  return (await request<{ set: boolean }>('/api/password')).set
+}
+
+export async function choosePassword(password: string): Promise<void> {
+  await request('/api/password', { method: 'POST', body: JSON.stringify({ password }) }, true)
+}
+
+/** Signs in and returns the key that opens the saved records. */
+export async function signInWithPassword(password: string): Promise<string> {
+  const result = await request<{ key: string }>('/api/password/login', {
+    method: 'POST',
+    body: JSON.stringify({ password }),
+  })
+  return result.key
+}
+
 /** Reads the saved records with a key this device has not adopted yet. */
 export async function fetchAppStateWithKey(
   key: string,
