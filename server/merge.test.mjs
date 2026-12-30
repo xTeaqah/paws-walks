@@ -74,3 +74,9 @@ test('key order does not count as a change', () => {
   reordered.clients[0] = { phone: '1', name: 'Maya', id: 'c1' }
   assert.deepEqual(indexRecords(reordered), indexRecords(start()))
 })
+
+test('visits for someone who is not a client survive from both devices', () => {
+  const visit = (id) => ({ id, clientId: '', guest: { name: id }, status: 'scheduled' })
+  const merged = devices((d) => d.walks.push(visit('g1')), (d) => d.walks.push(visit('g2')))
+  assert.deepEqual(ids(merged.walks), ['g1', 'g2', 'w1', 'w2'])
+})

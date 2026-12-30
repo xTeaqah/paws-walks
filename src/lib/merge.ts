@@ -94,7 +94,7 @@ export function mergeRecords(base: RecordIndex, mine: AppData, theirs: AppData):
   const known = (item: { clientId: string }) => clients.has(item.clientId)
   merged.recurring = merged.recurring.filter(known)
   merged.walks = merged.walks.filter(
-    (walk) => known(walk) && (!walk.recurringId || walk.status !== 'scheduled' || regular.has(walk.recurringId)),
+    (walk) => (walk.guest || known(walk)) && (!walk.recurringId || walk.status !== 'scheduled' || regular.has(walk.recurringId)),
   )
   merged.invites = merged.invites.filter(known)
   merged.incidents = merged.incidents.filter(known)
