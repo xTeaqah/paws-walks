@@ -5,7 +5,8 @@ import { formatShortDate, toISODate } from '../lib/dates'
 import { createId } from '../lib/ids'
 import { getClient } from '../lib/lookup'
 import { formatMoney } from '../lib/money'
-import { isDropIn, isMeet, whoFor } from '../lib/visits'
+import { tipTotal } from '../lib/tips'
+import { isDropIn, isMeet, tipFrom, whoFor } from '../lib/visits'
 import { useStore } from '../state/store'
 import type { AppData, Incident, MileageEntry } from '../types'
 
@@ -182,8 +183,9 @@ function summarise(data: AppData, { from, to }: Period) {
   const mileage = data.mileage.filter(within)
   const income = walks.reduce((sum, walk) => sum + walk.price, 0)
   const spent = expenses.reduce((sum, expense) => sum + expense.amount, 0)
+  const tips = data.tips.filter(within)
   const miles = mileage.reduce((sum, entry) => sum + entry.miles, 0)
-  return { walks, expenses, mileage, income, spent, miles, allowance: miles * data.settings.mileageRate }
+  return { walks, expenses, mileage, tips, tipped: tipTotal(tips), income, spent, miles, allowance: miles * data.settings.mileageRate }
 }
 
 /** Quotes a cell, and stops spreadsheets running text that looks like a formula. */
@@ -193,9 +195,10 @@ function cell(value: string | number): string {
 }
 
 function toCsv(data: AppData, period: Period): string {
-  const { walks, expenses, mileage } = summarise(data, period)
+  const { walks, expenses, mileage, tips } = summarise(data, period)
   const rows: (string | number)[][] = [
     ...walks.map((walk) => [walk.date, 'Income', whoFor(data, walk)?.name ?? 'Walk', isMeet(walk) ? 'Meet and greet' : isDropIn(walk) ? 'Drop-in visit' : 'Dog walking', walk.price, '', '', '']),
+    ...tips.map((tip) => [tip.date, 'Income', tipFrom(data, tip), 'Tip', tip.amount, '', '', '']),
     ...expenses.map((item) => [item.date, 'Expense', item.note || item.category, item.category, '', item.amount, '', '']),
     ...mileage.map((item) => [item.date, 'Mileage', item.note, 'Travel', '', '', item.miles, item.miles * data.settings.mileageRate]),
   ].sort((a, b) => String(a[0]).localeCompare(String(b[0])))
@@ -232,6 +235,10 @@ export function ExportScreen({ onClose }: { onClose: () => void }) {
           <p className="split-line">
             <span>Paid visits</span>
             <strong>{money(summary.income)}</strong>
+          </p>
+          <p className="split-line">
+            <span>Tips</span>
+            <strong>{money(summary.tipped)}</strong>
           </p>
           <p className="split-line">
             <span>Expenses</span>

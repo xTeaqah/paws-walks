@@ -14,6 +14,7 @@ const LISTS = [
   'mileage',
   'incidents',
   'holidays',
+  'tips',
 ] as const
 
 type Item = { id?: string; token?: string }
@@ -99,6 +100,7 @@ export function mergeRecords(base: RecordIndex, mine: AppData, theirs: AppData):
   merged.invites = merged.invites.filter(known)
   merged.incidents = merged.incidents.filter(known)
   merged.holidays = merged.holidays.filter((item) => !item.clientId || clients.has(item.clientId))
+  merged.tips = merged.tips.filter((item) => !item.clientId || clients.has(item.clientId))
   merged.agreements = merged.agreements.filter(
     (item) =>
       known(item) &&

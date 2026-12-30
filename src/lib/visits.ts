@@ -1,4 +1,4 @@
-import type { AppData, Client, VisitType, Walk } from '../types'
+import type { AppData, Client, Tip, VisitType, Walk } from '../types'
 
 type Visit = { visitType?: VisitType }
 
@@ -21,6 +21,12 @@ export function whoFor(data: Pick<AppData, 'clients'>, walk: Walk): Visitor | un
   if (!walk.guest) return data.clients.find((client) => client.id === walk.clientId)
   const { name, phone, address, dogs } = walk.guest
   return { name, phone, address, dogs: [{ name: dogs || 'New dog' }] }
+}
+
+export function tipFrom(data: AppData, tip: Tip): string {
+  const walk = data.walks.find((item) => item.id === tip.walkId)
+  const who = walk ? whoFor(data, walk) : data.clients.find((client) => client.id === tip.clientId)
+  return who?.name ?? (tip.note || 'Tip')
 }
 
 /** Splits "Rex, Bella and Max" into separate names. */

@@ -17,6 +17,7 @@ import { ExportScreen, IncidentFormScreen, MileageFormScreen } from './screens/R
 import { RecurringFormScreen } from './screens/RecurringFormScreen'
 import { ScheduleScreen } from './screens/ScheduleScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
+import { PaymentScreen, TipFormScreen } from './screens/TipScreens'
 import { TodayScreen } from './screens/TodayScreen'
 import { WalkDetailScreen } from './screens/WalkDetailScreen'
 import { WalkFormScreen } from './screens/WalkFormScreen'
@@ -121,6 +122,10 @@ function AppShell() {
           <IncidentFormScreen id={overlay.id} clientId={overlay.clientId} onClose={close} />
         ) : overlay.type === 'holiday-form' ? (
           <HolidayFormScreen id={overlay.id} date={overlay.date} onClose={close} />
+        ) : overlay.type === 'payment' ? (
+          <PaymentScreen id={overlay.id} onClose={close} />
+        ) : overlay.type === 'tip-form' ? (
+          <TipFormScreen id={overlay.id} walkId={overlay.walkId} onClose={close} />
         ) : overlay.type === 'export' ? (
           <ExportScreen onClose={close} />
         ) : (

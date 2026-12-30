@@ -10,7 +10,7 @@ const start = () => ({
   ],
   recurring: [{ id: 'r1', clientId: 'c2' }],
   expenses: [{ id: 'e1', amount: 5 }],
-  agreements: [], invites: [], invoices: [], mileage: [], incidents: [], holidays: [],
+  agreements: [], invites: [], invoices: [], mileage: [], incidents: [], holidays: [], tips: [],
   settings: { walkerName: '', defaultRate: 20 },
   agreementTemplate: { version: 1, title: 'A', body: '', clauses: [] },
 })
@@ -65,6 +65,11 @@ test('deleting a client or regular walk leaves nothing behind', () => {
     (d) => { d.walks.pop(); d.recurring = [] },
   )
   assert.deepEqual(ids(noRegular.walks), ['w1'])
+})
+
+test('tips added on both devices are kept', () => {
+  const merged = devices((d) => d.tips.push({ id: 't1', amount: 5 }), (d) => d.tips.push({ id: 't2', amount: 2, clientId: 'c1' }))
+  assert.deepEqual(ids(merged.tips), ['t1', 't2'])
 })
 
 test('key order does not count as a change', () => {

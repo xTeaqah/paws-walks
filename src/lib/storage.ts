@@ -17,6 +17,7 @@ export function normalize(data: AppData): AppData {
     mileage: data.mileage ?? [],
     incidents: data.incidents ?? [],
     holidays: data.holidays ?? [],
+    tips: data.tips ?? [],
     settings: {
       ...DEFAULT_SETTINGS,
       ...data.settings,

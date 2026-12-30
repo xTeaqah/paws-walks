@@ -200,6 +200,7 @@ export function createSeedData(today = new Date()): AppData {
     mileage: [],
     incidents: [],
     holidays: [],
+    tips: [],
   }
 }
 
@@ -216,4 +217,5 @@ export const emptyData = (): AppData => ({
   mileage: [],
   incidents: [],
   holidays: [],
+  tips: [],
 })

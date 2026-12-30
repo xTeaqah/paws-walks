@@ -3,6 +3,7 @@ import { addDays, formatDateRange, formatDayLabel, formatShortDate, formatTime, 
 import { dogNames, getClient, mapsUrl, routeUrl, telUrl, vaccinationsDue } from '../lib/lookup'
 import { formatMoney } from '../lib/money'
 import { sortWalks } from '../lib/schedule'
+import { tipTotal } from '../lib/tips'
 import { isOwed, visitWord, whoFor } from '../lib/visits'
 import { useStore } from '../state/store'
 import { Icon } from '../components/Icon'
@@ -26,7 +27,7 @@ export function TodayScreen({
   const owed = data.walks.filter(isOwed).reduce((sum, walk) => sum + walk.price, 0)
   const collectedToday = walks
     .filter((walk) => walk.status === 'completed')
-    .reduce((sum, walk) => sum + walk.price, 0)
+    .reduce((sum, walk) => sum + walk.price, tipTotal(data.tips.filter((tip) => tip.date === today)))
 
   const stops = remaining.map((walk) => whoFor(data, walk)?.address ?? '').filter(Boolean)
   const vaccinations = vaccinationsDue(data, toISODate(addDays(new Date(), 30)))

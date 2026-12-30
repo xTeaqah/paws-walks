@@ -144,6 +144,16 @@ export interface Holiday {
   note: string
 }
 
+/** Money on top of the price. A tip given for one visit points at it. */
+export interface Tip {
+  id: string
+  date: string
+  amount: number
+  walkId?: string
+  clientId?: string
+  note: string
+}
+
 export interface CustomerRequest {
   id: string
   clientId: string
@@ -240,6 +250,7 @@ export interface AppData {
   mileage: MileageEntry[]
   incidents: Incident[]
   holidays: Holiday[]
+  tips: Tip[]
 }
 
 export type TabId = 'today' | 'schedule' | 'clients' | 'money'
@@ -249,6 +260,8 @@ export type Overlay =
   | { type: 'client-form'; id?: string; fromVisit?: string }
   | { type: 'walk-form'; id?: string; date?: string; clientId?: string; meet?: boolean }
   | { type: 'walk'; id: string }
+  | { type: 'payment'; id: string }
+  | { type: 'tip-form'; id?: string; walkId?: string }
   | { type: 'expense-form'; id?: string }
   | { type: 'recurring-form'; id?: string }
   | { type: 'settings' }

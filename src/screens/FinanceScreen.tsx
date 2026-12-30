@@ -2,18 +2,22 @@ import { useMemo, useState } from 'react'
 import { addDays, formatShortDate, monthKey, startOfWeek, toISODate } from '../lib/dates'
 import { formatMoney } from '../lib/money'
 import { sortWalks } from '../lib/schedule'
-import { isOwed, visitWord, whoFor } from '../lib/visits'
+import { tipTotal } from '../lib/tips'
+import { isOwed, tipFrom, visitWord, whoFor } from '../lib/visits'
 import { useStore } from '../state/store'
 import type { Overlay } from '../types'
 
 type Range = 'week' | 'month'
+
+const TIPS_SHOWN = 5
 
 export function FinanceScreen({
   onOpen,
 }: {
   onOpen: (overlay: Overlay) => void
 }) {
-  const { data, saveWalk } = useStore()
+  const { data } = useStore()
+  const [allTips, setAllTips] = useState(false)
   const [range, setRange] = useState<Range>('week')
   const today = toISODate(new Date())
   const weekStartDate = startOfWeek(new Date())
@@ -25,9 +29,11 @@ export function FinanceScreen({
     range === 'week' ? date >= weekStart && date <= weekEnd : monthKey(date) === currentMonth
 
   const completed = data.walks.filter((walk) => walk.status === 'completed' && inRange(walk.date))
+  const tips = data.tips.filter((tip) => inRange(tip.date)).sort((a, b) => b.date.localeCompare(a.date))
+  const tipped = tipTotal(tips)
   const collected = completed
     .filter((walk) => walk.payment === 'paid')
-    .reduce((sum, walk) => sum + walk.price, 0)
+    .reduce((sum, walk) => sum + walk.price, tipped)
   const unpaidWalks = sortWalks(
     data.walks.filter(isOwed),
   )
@@ -57,8 +63,15 @@ export function FinanceScreen({
       amount: -expense.amount,
       kind: expense.category,
     }))
-    return [...income, ...costs].sort((a, b) => b.date.localeCompare(a.date))
-  }, [completed, data, expenses])
+    const extras = tips.map((tip) => ({
+      id: tip.id,
+      date: tip.date,
+      label: tipFrom(data, tip),
+      amount: tip.amount,
+      kind: 'Tip',
+    }))
+    return [...income, ...extras, ...costs].sort((a, b) => b.date.localeCompare(a.date))
+  }, [completed, data, expenses, tips])
 
   return (
     <section className="screen">
@@ -102,6 +115,44 @@ export function FinanceScreen({
         </p>
         <p className="muted">Still booked: {formatMoney(expected, data.settings.currency)}</p>
       </article>
+
+      <div className="section-head">
+        <h2>Tips</h2>
+        <button type="button" className="text-btn" onClick={() => onOpen({ type: 'tip-form' })}>
+          Add
+        </button>
+      </div>
+      <div className="stack">
+        {tips.length ? (
+          <p className="muted">
+            {formatMoney(tipped, data.settings.currency)} this {range}, included in Collected.
+          </p>
+        ) : (
+          <p className="muted">No tips this {range} yet.</p>
+        )}
+        {(allTips ? tips : tips.slice(0, TIPS_SHOWN)).map((tip) => (
+          <button
+            key={tip.id}
+            type="button"
+            className="ledger-row"
+            onClick={() => onOpen({ type: 'tip-form', id: tip.id })}
+          >
+            <div>
+              <strong>{tipFrom(data, tip)}</strong>
+              <span>
+                {formatShortDate(tip.date)}
+                {tip.note ? ` · ${tip.note}` : ''}
+              </span>
+            </div>
+            <em className="pos">{formatMoney(tip.amount, data.settings.currency)}</em>
+          </button>
+        ))}
+        {tips.length > TIPS_SHOWN && !allTips ? (
+          <button type="button" className="text-btn" onClick={() => setAllTips(true)}>
+            Show all {tips.length} tips
+          </button>
+        ) : null}
+      </div>
 
       <div className="section-head">
         <h2>Invoices</h2>
@@ -181,7 +232,7 @@ export function FinanceScreen({
               <button
                 type="button"
                 className="secondary-btn"
-                onClick={() => saveWalk({ ...walk, payment: 'paid' })}
+                onClick={() => onOpen({ type: 'payment', id: walk.id })}
               >
                 Mark paid
               </button>

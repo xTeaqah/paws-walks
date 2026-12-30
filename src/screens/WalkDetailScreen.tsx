@@ -3,8 +3,10 @@ import { deletePhoto, photoUrl, shareLink, uploadPhoto } from '../lib/device'
 import { formatDayLabel, formatTime } from '../lib/dates'
 import { dogNames, getClient, mapsUrl, publicLink, telUrl } from '../lib/lookup'
 import { formatMoney } from '../lib/money'
+import { visitTip } from '../lib/tips'
 import { isDropIn, isMeet, visitTitle, visitWord, whoFor } from '../lib/visits'
 import { useStore } from '../state/store'
+import { PaymentForm } from '../components/PaymentForm'
 import { Sheet } from '../components/Sheet'
 import type { Overlay, Walk, WalkReport } from '../types'
 
@@ -44,7 +46,7 @@ export function WalkDetailScreen({
   onClose: () => void
   onOpen: (overlay: Overlay) => void
 }) {
-  const { data, saveWalk, deleteWalk } = useStore()
+  const { data, saveWalk, deleteWalk, undoPayment } = useStore()
   const walk = data.walks.find((item) => item.id === id)
   const client = walk ? getClient(data, walk.clientId) : undefined
   const who = walk ? whoFor(data, walk) : undefined
@@ -94,6 +96,8 @@ export function WalkDetailScreen({
   }
 
   const photos = walk.photoIds ?? []
+  const tip = visitTip(data, walk.id)
+  const settled = walk.payment === 'paid' || !walk.price
 
   return (
     <Sheet
@@ -171,15 +175,37 @@ export function WalkDetailScreen({
                 >
                   {walk.startedAt ? 'Finish' : 'Mark'} {visitWord(walk)}{walk.startedAt ? '' : ' done'}
                 </button>
-              ) : walk.price ? (
-                <button
-                  type="button"
-                  className="secondary-btn"
-                  onClick={() => change({ payment: walk.payment === 'paid' ? 'unpaid' : 'paid' })}
-                >
-                  {walk.payment === 'paid' ? 'Mark unpaid' : 'Mark paid'}
-                </button>
-              ) : null}
+              ) : settled ? (
+                <>
+                  {walk.price || tip ? (
+                    <p>
+                      Paid {formatMoney(walk.price + (tip?.amount ?? 0), data.settings.currency)}
+                      {tip ? `, including a ${formatMoney(tip.amount, data.settings.currency)} tip` : ''}
+                    </p>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="secondary-btn"
+                    onClick={() => onOpen({ type: 'tip-form', walkId: walk.id })}
+                  >
+                    {tip ? 'Change tip' : 'Add a tip'}
+                  </button>
+                  {walk.price ? (
+                    <button
+                      type="button"
+                      className="secondary-btn"
+                      onClick={() => {
+                        if (tip && !confirm('Mark this unpaid? Its tip is removed too.')) return
+                        undoPayment(walk.id)
+                      }}
+                    >
+                      Mark unpaid
+                    </button>
+                  ) : null}
+                </>
+              ) : (
+                <PaymentForm walk={walk} />
+              )}
             </div>
           </section>
 

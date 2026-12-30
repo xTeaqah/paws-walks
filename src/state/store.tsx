@@ -38,6 +38,7 @@ import {
   setSyncedAt,
   setUnsavedEdits,
 } from '../lib/storage'
+import { takePayment, undoPayment } from '../lib/tips'
 import { switchVisits } from '../lib/visits'
 import type {
   AgreementInvite,
@@ -61,7 +62,7 @@ export interface PendingLink {
   updatedAt: string | null
 }
 
-type Records = Pick<AppData, 'invoices' | 'mileage' | 'incidents' | 'holidays'>
+type Records = Pick<AppData, 'invoices' | 'mileage' | 'incidents' | 'holidays' | 'tips'>
 type RecordKind = keyof Records
 
 interface StoreValue {
@@ -71,6 +72,9 @@ interface StoreValue {
   saveRecord: <K extends RecordKind>(kind: K, item: Records[K][number]) => void
   deleteRecord: (kind: RecordKind, id: string) => void
   setInvoicePaid: (id: string, paid: boolean) => void
+  /** Marks a visit paid with what was handed over. Anything above the price is saved as a tip. */
+  takePayment: (walkId: string, received: number) => void
+  undoPayment: (walkId: string) => void
   syncStatus: SyncStatus
   /** Null until the server has answered. */
   passwordSet: boolean | null
@@ -346,6 +350,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           invites: current.invites.filter((item) => item.clientId !== id),
           incidents: current.incidents.filter((item) => item.clientId !== id),
           holidays: current.holidays.filter((item) => item.clientId !== id),
+          tips: current.tips.filter(
+            (tip) =>
+              tip.clientId !== id && !current.walks.some((walk) => walk.id === tip.walkId && walk.clientId === id),
+          ),
         })),
       saveWalk: (walk) =>
         update((current) => ({
@@ -415,6 +423,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             ),
           }
         }),
+      takePayment: (walkId, received) => update((current) => takePayment(current, walkId, received)),
+      undoPayment: (walkId) => update((current) => undoPayment(current, walkId)),
       deleteWalk: (id) =>
         update((current) => {
           const walk = current.walks.find((item) => item.id === id)
