@@ -253,7 +253,7 @@ export interface AppData {
   tips: Tip[]
 }
 
-export type TabId = 'today' | 'schedule' | 'clients' | 'money'
+export type TabId = 'today' | 'schedule' | 'clients' | 'money' | 'analytics'
 
 export type Overlay =
   | { type: 'client'; id: string }
