@@ -134,6 +134,24 @@ export function WalkDetailScreen({
         </div>
       </article>
 
+      {walk.status !== 'cancelled' && !isMeet(walk) ? (
+        <label className="primary-btn file-btn wide gap-below">
+          {busy ? 'Uploading…' : photos.length ? 'Add more photos' : 'Add photos'}
+          <input
+            type="file"
+            accept="image/*"
+            multiple
+            disabled={busy}
+            onChange={(event) => {
+              const files = [...(event.target.files ?? [])]
+              event.target.value = ''
+              if (files.length) void addPhotos(files)
+            }}
+          />
+        </label>
+      ) : null}
+      {message && walk.status !== 'cancelled' && !isMeet(walk) ? <p className="alert">{message}</p> : null}
+
       {walk.status === 'cancelled' ? (
         <section className="detail-block">
           <h3>This {visitWord(walk)} is cancelled</h3>

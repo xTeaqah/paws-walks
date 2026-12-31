@@ -33,6 +33,7 @@ function AppShell() {
   const overlay = stack[stack.length - 1]
   // Kept here so the schedule is still on the same day after a form closes. Changing tab goes back to today.
   const [scheduleDay, setScheduleDay] = useState<string | null>(null)
+  const [adsOpen, setAdsOpen] = useState(false)
 
   // Each level keeps its own scroll position: new screens start at the top, Back returns to the same spot.
   const scrollByDepth = useRef<number[]>([])
@@ -54,6 +55,7 @@ function AppShell() {
     }
     scrollByDepth.current[0] = 0
     setScheduleDay(null)
+    setAdsOpen(false)
     setTab(next)
   }
 
@@ -146,8 +148,13 @@ function AppShell() {
           ) : null}
           {tab === 'clients' ? <ClientsScreen onOpen={open} /> : null}
           {tab === 'money' ? <FinanceScreen onOpen={open} /> : null}
-          {tab === 'analytics' ? <AnalyticsScreen /> : null}
-          {tab === 'ads' ? <AdsScreen /> : null}
+          {tab === 'analytics' ? (
+            adsOpen ? (
+              <AdsScreen onBack={() => setAdsOpen(false)} />
+            ) : (
+              <AnalyticsScreen onOpenAds={() => setAdsOpen(true)} />
+            )
+          ) : null}
           <BottomNav tab={tab} onChange={changeTab} />
         </>
       )}

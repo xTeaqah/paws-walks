@@ -23,7 +23,7 @@ export function SettingsScreen({
       <PasswordPanel />
       <BackupPanel />
       <SecurityPanel />
-      <p className="muted">Facebook ads and the enquiry page are on the Ads tab.</p>
+      <p className="muted">Facebook ads and the enquiry page are in Analytics, under Open ads.</p>
       <form
         className="form settings-form"
         onSubmit={(event) => {

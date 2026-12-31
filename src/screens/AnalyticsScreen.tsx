@@ -61,7 +61,7 @@ function Bars({ rows }: { rows: { key: string; label: string; value: number; tex
   )
 }
 
-export function AnalyticsScreen() {
+export function AnalyticsScreen({ onOpenAds }: { onOpenAds: () => void }) {
   const { data } = useStore()
   const today = toISODate(new Date())
   const [span, setSpan] = useState<Span>('week')
@@ -346,6 +346,9 @@ export function AnalyticsScreen() {
         <h2>Adverts</h2>
       </div>
       <AdResults from={range.from} to={range.to < today ? range.to : today} weekdays={days} currency={data.settings.currency} />
+      <button type="button" className="secondary-btn wide gap-below" onClick={onOpenAds}>
+        Open ads
+      </button>
 
       <div className="section-head">
         <h2>Top customers</h2>

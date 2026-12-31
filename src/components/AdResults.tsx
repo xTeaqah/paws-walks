@@ -44,7 +44,7 @@ export function AdResults({
   }, [from, to])
 
   if (connected === false) {
-    return <p className="muted">Connect Meta ads on the Ads tab to see what you spent, and how many people clicked.</p>
+    return <p className="muted">Open ads to connect Meta and see what you spent, and how many people clicked.</p>
   }
   if (error) return <p className="alert">{error}</p>
   if (!report) return <p className="muted">Loading ad results…</p>

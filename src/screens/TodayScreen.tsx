@@ -31,6 +31,10 @@ export function TodayScreen({
 
   const stops = remaining.map((walk) => whoFor(data, walk)?.address ?? '').filter(Boolean)
   const vaccinations = vaccinationsDue(data, toISODate(addDays(new Date(), 30)))
+  const needPhotos = walks.filter(
+    (walk) => walk.status === 'completed' && walk.visitType !== 'meet' && !(walk.photoIds ?? []).length,
+  )
+  const contactMissing = !data.settings.contactPhone && !data.settings.contactEmail
 
   const answer = async (request: CustomerRequest, accept: boolean) => {
     setAnswering(request.id)
@@ -61,6 +65,12 @@ export function TodayScreen({
           <Icon name="settings" size={22} />
         </button>
       </header>
+
+      {contactMissing ? (
+        <button type="button" className="alert sync-banner" onClick={() => onOpen({ type: 'settings' })}>
+          <strong>Add a phone number or email.</strong> Enquiry and customer pages use it so people can reach you.
+        </button>
+      ) : null}
 
       {passwordSet === false ? (
         <button type="button" className="alert sync-banner" onClick={() => onOpen({ type: 'settings' })}>
@@ -225,6 +235,20 @@ export function TodayScreen({
           </p>
         </article>
       )}
+
+      {needPhotos.map((walk) => {
+        const who = whoFor(data, walk)
+        return (
+          <button
+            key={walk.id}
+            type="button"
+            className="note sync-banner"
+            onClick={() => onOpen({ type: 'walk', id: walk.id })}
+          >
+            <strong>Add photos for {dogNames(who)}.</strong> They will show on the owner’s page.
+          </button>
+        )
+      })}
 
       <div className="section-head">
         <h2>Today’s visits</h2>

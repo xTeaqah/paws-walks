@@ -862,8 +862,8 @@ label.form {
   width: min(430px, 100%);
   height: var(--nav-height);
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  padding: 4px 4px var(--nav-bottom);
+  grid-template-columns: repeat(5, 1fr);
+  padding: 4px 8px var(--nav-bottom);
   background: rgba(244, 239, 230, 0.94);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
@@ -878,7 +878,7 @@ label.form {
   gap: 2px;
   padding: 0;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1.3;
 }

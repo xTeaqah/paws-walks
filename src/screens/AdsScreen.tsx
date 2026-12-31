@@ -8,7 +8,7 @@ import { spanRange } from '../lib/stats'
 import { toISODate } from '../lib/dates'
 import { useStore } from '../state/store'
 
-export function AdsScreen() {
+export function AdsScreen({ onBack }: { onBack: () => void }) {
   const { data } = useStore()
   const today = toISODate(new Date())
   const [span, setSpan] = useState<'week' | 'month'>('week')
@@ -60,6 +60,9 @@ export function AdsScreen() {
     <section className="screen">
       <header className="screen-header">
         <div>
+          <button type="button" className="text-btn" onClick={onBack}>
+            Back to Analytics
+          </button>
           <p className="eyebrow">Facebook and Instagram</p>
           <h1>Ads</h1>
         </div>

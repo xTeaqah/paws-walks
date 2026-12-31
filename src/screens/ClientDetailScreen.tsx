@@ -53,8 +53,6 @@ export function ClientDetailScreen({
   const signed = signedAgreementFor(data, client.id)
   const incidents = data.incidents.filter((item) => item.clientId === client.id)
 
-  const pageLink = client.portalToken ? publicLink('portal', client.portalToken, data.settings.publicBaseUrl) : ''
-
   const ensurePage = () => {
     const token = client.portalToken ?? crypto.randomUUID()
     if (!client.portalToken) saveClient({ ...client, portalToken: token })
@@ -152,7 +150,6 @@ export function ClientDetailScreen({
         <p className="muted">
           Send {client.name} this private link. They can see {dogNames(client)}’s walks, the photos, and what is owed.
         </p>
-        {pageLink ? <p className="share-link">{pageLink}</p> : null}
         <button type="button" className="secondary-btn" disabled={opening} onClick={() => void viewPortal()}>
           {opening ? 'Opening…' : 'View their page'}
         </button>
