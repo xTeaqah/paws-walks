@@ -97,6 +97,7 @@ export interface AdReport {
   currency: string
   days: AdDay[]
   campaigns: { name: string; spend: number; clicks: number; leads: number }[]
+  enquiries: number
 }
 
 export async function fetchMeta(): Promise<MetaStatus> {

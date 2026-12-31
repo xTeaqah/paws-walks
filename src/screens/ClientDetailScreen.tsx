@@ -49,12 +49,14 @@ export function ClientDetailScreen({
   const signed = signedAgreementFor(data, client.id)
   const incidents = data.incidents.filter((item) => item.clientId === client.id)
 
+  const pageLink = client.portalToken ? publicLink('portal', client.portalToken, data.settings.publicBaseUrl) : ''
+
   const sharePortal = async () => {
     const token = client.portalToken ?? crypto.randomUUID()
     if (!client.portalToken) saveClient({ ...client, portalToken: token })
     const result = await shareLink(
-      data.settings.businessName,
-      `See your visits, request changes and find your invoices here:`,
+      `${dogNames(client)} · ${data.settings.businessName}`,
+      `See ${dogNames(client)}’s walks, photos and bill here:`,
       publicLink('portal', token, data.settings.publicBaseUrl),
     )
     setLinkCopied(result === 'copied')
@@ -106,13 +108,19 @@ export function ClientDetailScreen({
       ) : null}
 
       <section className="detail-block">
-        <h3>Customer page</h3>
+        <h3>Their page</h3>
         <p className="muted">
-          A private link where {client.name} can see upcoming visits, ask to book, move or cancel, and open invoices and reports.
+          Send {client.name} this private link. They can see {dogNames(client)}’s walks, the photos, and what is owed.
         </p>
-        <button type="button" className="secondary-btn" onClick={() => void sharePortal()}>
-          {linkCopied ? 'Link copied' : 'Share customer page'}
+        {pageLink ? <p className="share-link">{pageLink}</p> : null}
+        <button type="button" className="primary-btn" onClick={() => void sharePortal()}>
+          {linkCopied ? 'Link copied' : 'Send their page'}
         </button>
+        {pageLink ? (
+          <a className="secondary-btn" href={pageLink} target="_blank" rel="noreferrer">
+            Open their page
+          </a>
+        ) : null}
         {client.portalToken ? (
           <button
             type="button"

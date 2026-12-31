@@ -19,13 +19,13 @@ const today = new Date().toLocaleDateString('en-CA', { timeZone: 'UTC' })
 const portal = 'portal-token-aaaaaaaaaaaa'
 const state = {
   clients: [
-    { id: 'c1', name: 'Maya', address: '1 Road', accessNotes: 'SECRET-CODE', phone: '0777', rate: 20, dogs: [{ name: 'Bean' }], portalToken: portal },
+    { id: 'c1', name: 'Maya', address: '1 Road', accessNotes: 'SECRET-CODE', phone: '0777', rate: 20, dogs: [{ name: 'Bean', breed: 'Cockapoo', age: '4', medical: 'SECRET-MED' }], portalToken: portal },
     { id: 'c2', name: 'Owen', address: '2 Road', accessNotes: 'OTHER-SECRET', rate: 20, dogs: [{ name: 'Pip' }] },
   ],
   walks: [
     { id: 'w1', clientId: 'c1', date: '2999-01-01', startTime: '09:00', durationMin: 30, status: 'scheduled', notes: 'PRIVATE' },
     { id: 'w2', clientId: 'c2', date: '2999-01-01', startTime: '09:00', durationMin: 30, status: 'scheduled', notes: '' },
-    { id: 'w3', clientId: 'c1', date: '2020-01-01', startTime: '09:00', durationMin: 30, status: 'completed', notes: 'Good girl', reportToken: 'report-token-aaaaaaaaaaaa' },
+    { id: 'w3', clientId: 'c1', date: '2020-01-01', startTime: '09:00', durationMin: 30, price: 20, payment: 'unpaid', status: 'completed', notes: 'Good girl', report: { wee: true }, photoIds: ['11111111-1111-4111-8111-111111111111'], reportToken: 'report-token-aaaaaaaaaaaa' },
   ],
   invoices: [{ id: 'i1', number: 'INV-001', token: 'invoice-token-aaaaaaaaaaa', clientId: 'c1', status: 'sent', dueDate: '2020-01-01', issuedDate: '2020-01-01', lines: [], total: 20 }],
   settings: { businessName: 'Wags & Walks', currency: 'GBP', timezone: 'UTC', reminderMinutes: 30 },
@@ -67,6 +67,13 @@ test('customer pages hold nothing private', async () => {
     assert.doesNotMatch(JSON.stringify(page.body), /SECRET|PRIVATE|1 Road|0777|Owen|Pip/, path)
   }
   assert.equal((await call('GET', '/api/public/portal/portal-token-wrong-aaaaaa')).status, 404)
+  const page = await call('GET', `/api/public/portal/${portal}`)
+  assert.equal(page.body.owed, 20)
+  assert.equal(page.body.walksDone, 1)
+  assert.equal(page.body.history[0].notes, 'Good girl')
+  assert.deepEqual(page.body.history[0].photoIds, ['11111111-1111-4111-8111-111111111111'])
+  assert.equal(page.body.dogCards[0].breed, 'Cockapoo')
+  assert.equal(JSON.stringify(page.body.walks).includes('PRIVATE'), false)
 })
 
 test('walker routes need the key', async () => {

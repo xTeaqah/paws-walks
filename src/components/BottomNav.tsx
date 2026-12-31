@@ -7,6 +7,7 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'clients', label: 'Clients' },
   { id: 'money', label: 'Money' },
   { id: 'analytics', label: 'Analytics' },
+  { id: 'ads', label: 'Ads' },
 ]
 
 export function BottomNav({

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { AppLock } from './components/AppLock'
 import { BottomNav } from './components/BottomNav'
 import { SignInGate } from './components/SignInGate'
+import { AdsScreen } from './screens/AdsScreen'
 import { AgreementSendScreen } from './screens/AgreementSendScreen'
 import { AgreementSignScreen } from './screens/AgreementSignScreen'
 import { AgreementTemplateScreen } from './screens/AgreementTemplateScreen'
@@ -146,6 +147,7 @@ function AppShell() {
           {tab === 'clients' ? <ClientsScreen onOpen={open} /> : null}
           {tab === 'money' ? <FinanceScreen onOpen={open} /> : null}
           {tab === 'analytics' ? <AnalyticsScreen /> : null}
+          {tab === 'ads' ? <AdsScreen /> : null}
           <BottomNav tab={tab} onChange={changeTab} />
         </>
       )}

@@ -392,13 +392,31 @@ export async function createExtras({ store, authorized, send, readBody, sendPush
     const requests = (await store.read('requests', { items: [] })).items
     const byDate = (a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`)
     const mine = data.walks.filter((walk) => walk.clientId === client.id)
+    const done = mine.filter((walk) => walk.status === 'completed')
+    const owedWalks = done.filter((walk) => walk.payment !== 'paid' && Number(walk.price) > 0)
+    const out = mine.find((walk) => walk.startedAt && !walk.finishedAt && walk.status !== 'cancelled')
     return {
       businessName: data.settings.businessName,
+      walkerName: data.settings.walkerName ?? '',
       currency: data.settings.currency,
       clientName: client.name,
       dogs: dogNames(client),
+      dogCards: (client.dogs ?? []).map((dog) => ({
+        name: text(dog.name, 40) || 'Dog',
+        breed: text(dog.breed, 60),
+        age: text(dog.age, 20),
+      })),
       visitType: client.visitType,
       today,
+      contactPhone: data.settings.contactPhone ?? '',
+      contactEmail: data.settings.contactEmail ?? '',
+      paymentDetails: data.settings.paymentDetails ?? '',
+      paymentLink: String(data.settings.paymentLink ?? '').startsWith('https://') ? data.settings.paymentLink : '',
+      owed: owedWalks.reduce((sum, walk) => sum + Number(walk.price), 0),
+      walksDone: done.length,
+      outNow: out
+        ? { visitType: out.visitType, date: out.date, startTime: out.startTime, startedAt: out.startedAt }
+        : null,
       away: ownHolidays(data)
         .filter((item) => item.to >= today)
         .map(({ from, to }) => ({ from, to }))
@@ -408,6 +426,24 @@ export async function createExtras({ store, authorized, send, readBody, sendPush
         .sort(byDate)
         .slice(0, 20)
         .map(({ id, visitType, date, startTime, durationMin }) => ({ id, visitType, date, startTime, durationMin })),
+      history: done
+        .sort(byDate)
+        .reverse()
+        .slice(0, 40)
+        .map((walk) => ({
+          id: walk.id,
+          visitType: walk.visitType,
+          date: walk.date,
+          startTime: walk.startTime,
+          durationMin: walk.durationMin,
+          price: Number(walk.price) || 0,
+          payment: walk.payment === 'paid' ? 'paid' : 'unpaid',
+          notes: text(walk.notes, 1000),
+          report: walk.report ?? {},
+          photoIds: (walk.photoIds ?? []).filter((id) => /^[0-9a-f-]{36}$/.test(id)).slice(0, 8),
+          startedAt: walk.startedAt ?? null,
+          finishedAt: walk.finishedAt ?? null,
+        })),
       reports: mine
         .filter((walk) => walk.reportToken)
         .sort(byDate)

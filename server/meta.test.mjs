@@ -169,6 +169,7 @@ test('ad results are added up without counting a lead twice', async () => {
   assert.equal(report.body.days[0].clicks, 3)
   assert.equal(report.body.days[0].leads, 1)
   assert.equal(report.body.campaigns[0].name, 'Spring walks')
+  assert.equal(report.body.enquiries, 0)
   const insightCalls = seen.filter((item) => item.path === '/act_555555/insights').length
   await call('GET', '/api/meta/insights?from=2026-12-28&to=2026-12-29', null, { key: KEY })
   assert.equal(seen.filter((item) => item.path === '/act_555555/insights').length, insightCalls)

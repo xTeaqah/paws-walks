@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { adAdvice } from '../src/lib/adAdvice.ts'
 import { AD_NOTE, adExpenses, adTotals } from '../src/lib/ads.ts'
 
 const days = [
@@ -22,4 +23,31 @@ test('ad spend becomes one expense a day and does not overwrite a hand edit', ()
   const later = adExpenses([{ ...days[0], spend: 11 }, days[1]], edited)
   assert.deepEqual(later.map((item) => item.id), ['ad-2026-12-29'])
   assert.equal(later[0].note, AD_NOTE)
+})
+
+test('suggestions follow the ad figures', () => {
+  const quiet = adAdvice({
+    adsConnected: true,
+    pixelConnected: true,
+    hasContact: true,
+    spend: 20,
+    clicks: 0,
+    leads: 0,
+    enquiries: 0,
+    walkPrice: 22,
+    campaigns: [],
+  })
+  assert.match(quiet.join(' '), /nobody tapped/)
+  const costly = adAdvice({
+    adsConnected: true,
+    pixelConnected: true,
+    hasContact: true,
+    spend: 80,
+    clicks: 10,
+    leads: 1,
+    enquiries: 1,
+    walkPrice: 22,
+    campaigns: [],
+  })
+  assert.match(costly.join(' '), /more than two walks/)
 })

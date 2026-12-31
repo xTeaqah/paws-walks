@@ -190,7 +190,7 @@ export function createMeta({ store, authorized, send, readBody, notify, graphBas
     if (!config.ads) throw new MetaError(404, 'Meta ads are not connected.')
     const key = `${from}:${to}`
     const cached = insightsCache.get(key)
-    if (cached && cached.until > Date.now()) return cached.value
+    if (cached && cached.until > Date.now()) return { ...cached.value, enquiries: await enquiryCount(from, to) }
 
     const fields = 'spend,impressions,inline_link_clicks,clicks,actions,account_currency,date_start'
     const range = encodeURIComponent(JSON.stringify({ since: from, until: to }))
@@ -240,7 +240,17 @@ export function createMeta({ store, authorized, send, readBody, notify, graphBas
     }
     insightsCache.set(key, { until: Date.now() + INSIGHTS_FRESH_MS, value })
     if (insightsCache.size > 30) insightsCache.delete(insightsCache.keys().next().value)
-    return value
+    return { ...value, enquiries: await enquiryCount(from, to) }
+  }
+
+  async function enquiryCount(from, to) {
+    const { data } = await store.loadState()
+    const zone = data?.settings?.timezone || 'Europe/London'
+    const { items } = await store.read('enquiries', { items: [] })
+    return items.filter((item) => {
+      const day = new Date(item.createdAt).toLocaleDateString('en-CA', { timeZone: zone })
+      return day >= from && day <= to
+    }).length
   }
 
   function pageUrl(req) {

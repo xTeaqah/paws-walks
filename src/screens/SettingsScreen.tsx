@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../state/store'
 import { BackupPanel } from '../components/BackupPanel'
-import { MetaPanel } from '../components/MetaPanel'
 import { PasswordPanel } from '../components/PasswordPanel'
 import { SecurityPanel } from '../components/SecurityPanel'
 import { Sheet } from '../components/Sheet'
@@ -24,8 +23,7 @@ export function SettingsScreen({
       <PasswordPanel />
       <BackupPanel />
       <SecurityPanel />
-      <MetaPanel />
-
+      <p className="muted">Facebook ads and the enquiry page are on the Ads tab.</p>
       <form
         className="form settings-form"
         onSubmit={(event) => {

@@ -10,7 +10,7 @@ import {
 import { shareLink } from '../lib/device'
 import { useStore } from '../state/store'
 
-export function MetaPanel() {
+export function MetaPanel({ onStatus }: { onStatus?: (status: MetaStatus) => void }) {
   const { data, syncStatus } = useStore()
   const [status, setStatus] = useState<MetaStatus | null>(null)
   const [accountId, setAccountId] = useState('')
@@ -23,8 +23,14 @@ export function MetaPanel() {
   const offline = syncStatus === 'offline' || syncStatus === 'locked'
 
   useEffect(() => {
-    fetchMeta().then(setStatus, () => setStatus({ ads: null, pixel: null }))
-  }, [])
+    fetchMeta().then(
+      (next) => {
+        setStatus(next)
+        onStatus?.(next)
+      },
+      () => setStatus({ ads: null, pixel: null }),
+    )
+  }, [onStatus])
 
   const enquiryLink = `${(data.settings.publicBaseUrl || window.location.origin).replace(/\/$/, '')}/enquire`
   const contactMissing = !data.settings.contactPhone && !data.settings.contactEmail
@@ -35,7 +41,10 @@ export function MetaPanel() {
     setError('')
     try {
       const next = await work()
-      if (next) setStatus(next)
+      if (next) {
+        setStatus(next)
+        onStatus?.(next)
+      }
       setMessage(done)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'That did not work. Please try again.')
@@ -67,7 +76,7 @@ export function MetaPanel() {
         </button>
       </div>
       {contactMissing ? (
-        <p className="note">Add a phone number or email in the settings below, so the enquiry page and privacy notice say how to reach you.</p>
+        <p className="note">Add a phone number or email in Settings, so the enquiry page and privacy notice say how to reach you.</p>
       ) : null}
 
       <h3>Ad results</h3>
@@ -119,7 +128,7 @@ export function MetaPanel() {
               const next = await connectAds(accountId, adsToken)
               setAdsToken('')
               return next
-            }, 'Ad results are connected. They will show in Analytics.')
+            }, 'Ad results are connected. They will show on this page.')
           }}
         >
           <p className="muted">
