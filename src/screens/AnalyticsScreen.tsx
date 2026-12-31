@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AdResults } from '../components/AdResults'
 import { Icon } from '../components/Icon'
 import { WEEKDAYS, WEEKDAYS_LONG, formatDateRange, formatWeekRange, parseISODate, toISODate } from '../lib/dates'
 import { formatMoney } from '../lib/money'
@@ -340,6 +341,11 @@ export function AnalyticsScreen() {
           ))}
         </div>
       </section>
+
+      <div className="section-head">
+        <h2>Adverts</h2>
+      </div>
+      <AdResults from={range.from} to={range.to < today ? range.to : today} weekdays={days} currency={data.settings.currency} />
 
       <div className="section-head">
         <h2>Top customers</h2>

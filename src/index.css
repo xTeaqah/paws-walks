@@ -279,6 +279,11 @@ p {
   margin-bottom: 6px;
 }
 
+.detail-block h3 + .form,
+.detail-block > h3:not(:first-child) {
+  margin-top: 16px;
+}
+
 .detail-block p {
   overflow-wrap: anywhere;
 }
@@ -1133,6 +1138,17 @@ a.ledger-row {
 
 .lock-screen .form {
   width: 100%;
+}
+
+.trap {
+  position: absolute;
+  left: -9999px;
+  height: 0;
+  overflow: hidden;
+}
+
+.privacy-copy p + p {
+  margin-top: 8px;
 }
 
 @media print {

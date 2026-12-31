@@ -1,4 +1,4 @@
-import type { AppData, CustomerRequest, PublicInvite, SignedAgreement } from '../types'
+import type { AppData, CustomerRequest, Enquiry, PublicInvite, SignedAgreement } from '../types'
 
 const KEY_STORAGE = 'paws-walks-sync-key'
 
@@ -78,6 +78,57 @@ export async function fetchRequests(): Promise<CustomerRequest[]> {
 
 export async function replyToRequest(id: string, status: 'accepted' | 'declined'): Promise<void> {
   await request(`/api/requests/${id}`, { method: 'POST', body: JSON.stringify({ status }) }, true)
+}
+
+export interface MetaStatus {
+  ads: { accountId: string; name: string; currency: string; addSpend: boolean } | null
+  pixel: { pixelId: string } | null
+}
+
+export interface AdDay {
+  date: string
+  spend: number
+  impressions: number
+  clicks: number
+  leads: number
+}
+
+export interface AdReport {
+  currency: string
+  days: AdDay[]
+  campaigns: { name: string; spend: number; clicks: number; leads: number }[]
+}
+
+export async function fetchMeta(): Promise<MetaStatus> {
+  return request('/api/meta', {}, true)
+}
+
+export async function connectAds(accountId: string, token: string): Promise<MetaStatus> {
+  return request('/api/meta/ads', { method: 'POST', body: JSON.stringify({ accountId, token }) }, true)
+}
+
+export async function connectPixel(pixelId: string, token: string): Promise<MetaStatus> {
+  return request('/api/meta/pixel', { method: 'POST', body: JSON.stringify({ pixelId, token }) }, true)
+}
+
+export async function setAdSpend(addSpend: boolean): Promise<MetaStatus> {
+  return request('/api/meta/ads/spend', { method: 'POST', body: JSON.stringify({ addSpend }) }, true)
+}
+
+export async function disconnectMeta(part: 'ads' | 'pixel'): Promise<MetaStatus> {
+  return request(`/api/meta/${part}`, { method: 'DELETE' }, true)
+}
+
+export async function fetchAdReport(from: string, to: string): Promise<AdReport> {
+  return request(`/api/meta/insights?from=${from}&to=${to}`, {}, true)
+}
+
+export async function fetchEnquiries(): Promise<Enquiry[]> {
+  return request('/api/enquiries', {}, true)
+}
+
+export async function finishEnquiry(id: string): Promise<void> {
+  await request(`/api/enquiries/${id}`, { method: 'POST', body: JSON.stringify({ status: 'done' }) }, true)
 }
 
 export async function createPairingCode(): Promise<{ code: string; minutes: number }> {

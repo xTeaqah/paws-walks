@@ -69,6 +69,7 @@ function AppShell() {
           <ClientFormScreen
             id={overlay.id}
             fromVisit={overlay.fromVisit}
+            fromEnquiry={overlay.fromEnquiry}
             onClose={close}
             onSaved={(clientId, isNew) => {
               if (isNew) replace({ type: 'agreement-send', clientId })
@@ -83,6 +84,7 @@ function AppShell() {
             date={overlay.date}
             clientId={overlay.clientId}
             meet={overlay.meet}
+            enquiryId={overlay.enquiryId}
             onClose={close}
           />
         ) : overlay.type === 'expense-form' ? (

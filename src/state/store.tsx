@@ -16,8 +16,12 @@ import {
   fetchAppState,
   fetchAppStateWithKey,
   fetchPasswordSet,
+  fetchAdReport,
+  fetchEnquiries,
+  fetchMeta,
   fetchRequests,
   fetchSignedAgreements,
+  finishEnquiry,
   replyToRequest,
   saveAppState,
   setSyncKey,
@@ -38,6 +42,8 @@ import {
   setSyncedAt,
   setUnsavedEdits,
 } from '../lib/storage'
+import { adExpenses } from '../lib/ads'
+import { shiftDays } from '../lib/stats'
 import { takePayment, undoPayment } from '../lib/tips'
 import { switchVisits } from '../lib/visits'
 import type {
@@ -46,6 +52,7 @@ import type {
   AppData,
   Client,
   CustomerRequest,
+  Enquiry,
   Expense,
   RecurringWalk,
   Settings,
@@ -69,6 +76,8 @@ interface StoreValue {
   data: AppData
   requests: CustomerRequest[]
   answerRequest: (request: CustomerRequest, accept: boolean) => Promise<void>
+  enquiries: Enquiry[]
+  closeEnquiry: (id: string) => Promise<void>
   saveRecord: <K extends RecordKind>(kind: K, item: Records[K][number]) => void
   deleteRecord: (kind: RecordKind, id: string) => void
   setInvoicePaid: (id: string, paid: boolean) => void
@@ -159,6 +168,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<AppData>(() => hydrate(loadData()))
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('checking')
   const [requests, setRequests] = useState<CustomerRequest[]>([])
+  const [enquiries, setEnquiries] = useState<Enquiry[]>([])
   const [passwordSet, setPasswordSet] = useState<boolean | null>(null)
   const latest = useRef(data)
   const saveTimer = useRef<number | null>(null)
@@ -224,6 +234,34 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setSyncStatus(refused ? 'locked' : 'offline')
   }, [])
 
+  // Ad spend is added here rather than on the server, so it goes through the same saving as every other expense.
+  const addAdSpend = useCallback(async () => {
+    try {
+      const status = await fetchMeta()
+      if (!status.ads?.addSpend || status.ads.currency !== latest.current.settings.currency) return
+      const today = toISODate(new Date())
+      const report = await fetchAdReport(shiftDays(today, -40), today)
+      const changes = adExpenses(report.days, latest.current.expenses)
+      if (!changes.length) return
+      edit((current) => {
+        const expenses = [...current.expenses]
+        for (const expense of changes) {
+          const index = expenses.findIndex((item) => item.id === expense.id)
+          if (index >= 0) expenses[index] = expense
+          else expenses.push(expense)
+        }
+        return { ...current, expenses }
+      })
+    } catch {
+      // Ad spend is extra. A problem fetching it should not stop the records syncing.
+    }
+  }, [edit])
+
+  const closeEnquiry = useCallback(async (id: string) => {
+    await finishEnquiry(id)
+    setEnquiries((current) => current.filter((item) => item.id !== id))
+  }, [])
+
   const sync = useCallback(async () => {
     try {
       const syncedAt = getSyncedAt()
@@ -244,11 +282,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       const waiting = (await fetchRequests()).filter((request) => request.status === 'pending')
       setRequests((current) => (JSON.stringify(current) === JSON.stringify(waiting) ? current : waiting))
+      try {
+        const fresh = await fetchEnquiries()
+        setEnquiries((current) => (JSON.stringify(current) === JSON.stringify(fresh) ? current : fresh))
+      } catch {
+        // Enquiries are extra. The records have already synced.
+      }
+      await addAdSpend()
       setSyncStatus('saved')
     } catch (error) {
       reportFailure(error)
     }
-  }, [applyRemote, edit, push, reportFailure])
+  }, [addAdSpend, applyRemote, edit, push, reportFailure])
 
   useEffect(() => {
     latest.current = data
@@ -323,6 +368,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return {
       data,
       requests,
+      enquiries,
+      closeEnquiry,
       syncStatus,
       passwordSet,
       savePassword,
@@ -562,7 +609,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         price: data.settings.defaultRate,
       }),
     }
-  }, [data, edit, finishLink, passwordSet, prepareLink, requests, savePassword, syncStatus])
+  }, [closeEnquiry, data, edit, enquiries, finishLink, passwordSet, prepareLink, requests, savePassword, syncStatus])
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }

@@ -15,23 +15,29 @@ export function WalkFormScreen({
   date,
   clientId,
   meet = false,
+  enquiryId,
   onClose,
 }: {
   id?: string
   date?: string
   clientId?: string
   meet?: boolean
+  enquiryId?: string
   onClose: () => void
 }) {
-  const { data, newWalk, saveWalk } = useStore()
+  const { data, newWalk, saveWalk, enquiries, closeEnquiry } = useStore()
   const existing = data.walks.find((walk) => walk.id === id)
+  const enquiry = enquiries.find((item) => item.id === enquiryId)
   const firstClient = data.clients[0]
   const [walk, setWalk] = useState<Walk>(() => {
     if (existing) return existing
     const client = getClient(data, clientId ?? firstClient?.id ?? '')
     const visit = newWalk({ date, clientId: client?.id, price: client?.rate })
+    const guest = enquiry
+      ? { name: enquiry.name, dogs: enquiry.dogs, phone: enquiry.phone, address: enquiry.area }
+      : NEW_GUEST
     // A meet and greet is usually with someone who is not a client yet.
-    if (meet) return { ...visit, visitType: 'meet', price: 0, clientId: '', guest: NEW_GUEST }
+    if (meet) return { ...visit, visitType: 'meet', price: 0, clientId: '', guest, notes: enquiry?.message ?? '' }
     return client ? visit : { ...visit, guest: NEW_GUEST }
   })
 
@@ -73,6 +79,7 @@ export function WalkFormScreen({
             if (!walk.clientId) return
             saveWalk(walk)
           }
+          if (enquiry) void closeEnquiry(enquiry.id).catch(() => {})
           onClose()
         }}
       >

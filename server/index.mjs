@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createExtras } from './extras.mjs'
+import { createMeta } from './meta.mjs'
 import { createStore } from './store.mjs'
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '..')
@@ -70,6 +71,7 @@ async function walkerAuthorized(req) {
 }
 
 const extras = await createExtras({ store, authorized: walkerAuthorized, send, readBody })
+const meta = createMeta({ store, authorized: walkerAuthorized, send, readBody, notify: extras.notify })
 
 function publicInvite(invite) {
   return {
@@ -144,6 +146,7 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url || '/', 'http://localhost')
 
   try {
+    if (await meta.handle(req, res, url)) return
     if (await extras.handle(req, res, url)) return
 
     if (req.method === 'POST' && url.pathname === '/api/setup') {

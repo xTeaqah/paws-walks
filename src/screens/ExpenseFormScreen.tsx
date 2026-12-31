@@ -3,7 +3,7 @@ import { useStore } from '../state/store'
 import { Sheet } from '../components/Sheet'
 import type { Expense } from '../types'
 
-const CATEGORIES = ['Supplies', 'Treats', 'Travel', 'Insurance', 'Equipment', 'Other']
+const CATEGORIES = ['Supplies', 'Treats', 'Travel', 'Insurance', 'Equipment', 'Advertising', 'Other']
 
 export function ExpenseFormScreen({
   id,

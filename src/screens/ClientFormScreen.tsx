@@ -10,21 +10,37 @@ import type { Client, Dog } from '../types'
 export function ClientFormScreen({
   id,
   fromVisit,
+  fromEnquiry,
   onClose,
   onSaved,
 }: {
   id?: string
   /** A visit booked for someone new, who is now being saved as a client. */
   fromVisit?: string
+  /** An enquiry from the public page, who is now being saved as a client. */
+  fromEnquiry?: string
   onClose: () => void
   onSaved: (clientId: string, isNew: boolean) => void
 }) {
-  const { data, newClient, saveClient, saveWalk } = useStore()
+  const { data, newClient, saveClient, saveWalk, enquiries, closeEnquiry } = useStore()
   const existing = data.clients.find((client) => client.id === id)
   const visit = data.walks.find((walk) => walk.id === fromVisit)
+  const enquiry = enquiries.find((item) => item.id === fromEnquiry)
   const [client, setClient] = useState<Client>(() => {
     if (existing) return existing
     const blank = newClient()
+    if (enquiry) {
+      const named = splitDogNames(enquiry.dogs).map((dog) => ({ ...blank.dogs[0], id: createId('dg'), name: dog }))
+      return {
+        ...blank,
+        name: enquiry.name,
+        phone: enquiry.phone,
+        email: enquiry.email,
+        address: enquiry.area,
+        notes: enquiry.message,
+        dogs: named.length ? named : blank.dogs,
+      }
+    }
     if (!visit?.guest) return blank
     const { name, phone, address, dogs } = visit.guest
     const named = splitDogNames(dogs).map((dog) => ({ ...blank.dogs[0], id: createId('dg'), name: dog }))
@@ -61,6 +77,7 @@ export function ClientFormScreen({
           }
           saveClient(saved)
           if (visit?.guest) saveWalk({ ...visit, clientId: saved.id, guest: undefined })
+          if (enquiry) void closeEnquiry(enquiry.id).catch(() => {})
           onSaved(saved.id, !existing)
         }}
       >

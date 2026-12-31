@@ -16,6 +16,8 @@ export const DEFAULT_SETTINGS: Settings = {
   reminderMinutes: 30,
   mapsApp: 'apple',
   timezone: '',
+  contactPhone: '',
+  contactEmail: '',
 }
 
 function client(partial: Client): Client {

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '../state/store'
 import { BackupPanel } from '../components/BackupPanel'
+import { MetaPanel } from '../components/MetaPanel'
 import { PasswordPanel } from '../components/PasswordPanel'
 import { SecurityPanel } from '../components/SecurityPanel'
 import { Sheet } from '../components/Sheet'
@@ -23,6 +24,7 @@ export function SettingsScreen({
       <PasswordPanel />
       <BackupPanel />
       <SecurityPanel />
+      <MetaPanel />
 
       <form
         className="form settings-form"
@@ -44,6 +46,22 @@ export function SettingsScreen({
           <input
             value={settings.walkerName}
             onChange={(event) => setSettings({ ...settings, walkerName: event.target.value })}
+          />
+        </label>
+        <label>
+          Phone number for enquiries
+          <input
+            value={settings.contactPhone ?? ''}
+            onChange={(event) => setSettings({ ...settings, contactPhone: event.target.value })}
+            inputMode="tel"
+          />
+        </label>
+        <label>
+          Email for enquiries
+          <input
+            value={settings.contactEmail ?? ''}
+            onChange={(event) => setSettings({ ...settings, contactEmail: event.target.value })}
+            inputMode="email"
           />
         </label>
         <label>

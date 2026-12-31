@@ -15,7 +15,7 @@ export function TodayScreen({
 }: {
   onOpen: (overlay: Overlay) => void
 }) {
-  const { data, passwordSet, requests, answerRequest } = useStore()
+  const { data, passwordSet, requests, answerRequest, enquiries, closeEnquiry } = useStore()
   const [answering, setAnswering] = useState('')
   const [requestError, setRequestError] = useState('')
   const today = toISODate(new Date())
@@ -112,6 +112,52 @@ export function TodayScreen({
         )
       })}
       {requestError ? <p className="alert sync-banner">{requestError}</p> : null}
+
+      {enquiries.map((enquiry) => (
+        <article key={enquiry.id} className="hero-card slim request-card">
+          <p className="eyebrow">New enquiry</p>
+          <h2>{enquiry.name}</h2>
+          <p className="muted">
+            {[enquiry.dogs, enquiry.area].filter(Boolean).join(' · ') || 'No dog or area given'}
+          </p>
+          {enquiry.message ? <p className="note">{enquiry.message}</p> : null}
+          <div className="action-row">
+            {enquiry.phone ? (
+              <a className="secondary-btn" href={telUrl(enquiry.phone)}>
+                Call
+              </a>
+            ) : null}
+            {enquiry.email ? (
+              <a className="secondary-btn" href={`mailto:${enquiry.email}`}>
+                Email
+              </a>
+            ) : null}
+            <button
+              type="button"
+              className="secondary-btn"
+              onClick={() => onOpen({ type: 'walk-form', meet: true, enquiryId: enquiry.id })}
+            >
+              Meet and greet
+            </button>
+            <button
+              type="button"
+              className="primary-btn"
+              onClick={() => onOpen({ type: 'client-form', fromEnquiry: enquiry.id })}
+            >
+              Save as client
+            </button>
+          </div>
+          <button
+            type="button"
+            className="text-btn"
+            onClick={() =>
+              void closeEnquiry(enquiry.id).catch(() => setRequestError('That enquiry could not be cleared. Try again.'))
+            }
+          >
+            Done
+          </button>
+        </article>
+      ))}
 
       {vaccinations.map(({ client, dog, due }) => (
         <button

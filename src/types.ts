@@ -154,6 +154,19 @@ export interface Tip {
   note: string
 }
 
+/** Someone new who wrote in from the enquiry page. Kept on the server, not in the synced records. */
+export interface Enquiry {
+  id: string
+  name: string
+  phone: string
+  email: string
+  dogs: string
+  area: string
+  message: string
+  status: 'new' | 'done'
+  createdAt: string
+}
+
 export interface CustomerRequest {
   id: string
   clientId: string
@@ -182,6 +195,9 @@ export interface Settings {
   reminderMinutes: number
   mapsApp: MapsApp
   timezone: string
+  /** Shown on the enquiry page and the privacy notice, so people can get in touch or ask for their details to be removed. */
+  contactPhone: string
+  contactEmail: string
 }
 
 export interface AgreementClause {
@@ -257,8 +273,8 @@ export type TabId = 'today' | 'schedule' | 'clients' | 'money' | 'analytics'
 
 export type Overlay =
   | { type: 'client'; id: string }
-  | { type: 'client-form'; id?: string; fromVisit?: string }
-  | { type: 'walk-form'; id?: string; date?: string; clientId?: string; meet?: boolean }
+  | { type: 'client-form'; id?: string; fromVisit?: string; fromEnquiry?: string }
+  | { type: 'walk-form'; id?: string; date?: string; clientId?: string; meet?: boolean; enquiryId?: string }
   | { type: 'walk'; id: string }
   | { type: 'payment'; id: string }
   | { type: 'tip-form'; id?: string; walkId?: string }
