@@ -104,6 +104,17 @@ p {
   padding-bottom: calc(24px + var(--safe-bottom));
 }
 
+.sheet .customer-shell {
+  width: 100%;
+  min-height: 0;
+  background: transparent;
+}
+
+.sheet .customer-shell .screen {
+  min-height: 0;
+  padding: 0;
+}
+
 .screen-header,
 .section-head,
 .week-toolbar,

@@ -17,6 +17,7 @@ import { visitWord } from '../lib/visits'
 import { useStore } from '../state/store'
 import { Sheet } from '../components/Sheet'
 import { WalkCard } from '../components/WalkCard'
+import { PortalPublic } from './PublicPages'
 import type { Overlay } from '../types'
 
 export function ClientDetailScreen({
@@ -30,6 +31,9 @@ export function ClientDetailScreen({
 }) {
   const { data, deleteClient, saveClient } = useStore()
   const [linkCopied, setLinkCopied] = useState(false)
+  const [opening, setOpening] = useState(false)
+  const [openError, setOpenError] = useState('')
+  const [viewing, setViewing] = useState('')
   const client = data.clients.find((item) => item.id === id)
 
   if (!client) {
@@ -51,15 +55,51 @@ export function ClientDetailScreen({
 
   const pageLink = client.portalToken ? publicLink('portal', client.portalToken, data.settings.publicBaseUrl) : ''
 
-  const sharePortal = async () => {
+  const ensurePage = () => {
     const token = client.portalToken ?? crypto.randomUUID()
     if (!client.portalToken) saveClient({ ...client, portalToken: token })
+    return { token, link: publicLink('portal', token, data.settings.publicBaseUrl) }
+  }
+
+  const waitForPage = async (token: string) => {
+    for (let attempt = 0; attempt < 16; attempt += 1) {
+      const response = await fetch(`/api/public/portal/${token}`)
+      if (response.ok) return
+      await new Promise((resolve) => setTimeout(resolve, 250))
+    }
+    throw new Error('Their page is not ready yet. Check the signal and try again.')
+  }
+
+  const sharePortal = async () => {
+    const { link } = ensurePage()
     const result = await shareLink(
       `${dogNames(client)} · ${data.settings.businessName}`,
       `See ${dogNames(client)}’s walks, photos and bill here:`,
-      publicLink('portal', token, data.settings.publicBaseUrl),
+      link,
     )
     setLinkCopied(result === 'copied')
+  }
+
+  const viewPortal = async () => {
+    setOpening(true)
+    setOpenError('')
+    try {
+      const { token } = ensurePage()
+      await waitForPage(token)
+      setViewing(token)
+    } catch (reason) {
+      setOpenError(reason instanceof Error ? reason.message : 'Their page could not be opened.')
+    } finally {
+      setOpening(false)
+    }
+  }
+
+  if (viewing) {
+    return (
+      <Sheet title="What they see" onClose={() => setViewing('')}>
+        <PortalPublic token={viewing} />
+      </Sheet>
+    )
   }
 
   return (
@@ -113,14 +153,13 @@ export function ClientDetailScreen({
           Send {client.name} this private link. They can see {dogNames(client)}’s walks, the photos, and what is owed.
         </p>
         {pageLink ? <p className="share-link">{pageLink}</p> : null}
-        <button type="button" className="primary-btn" onClick={() => void sharePortal()}>
+        <button type="button" className="secondary-btn" disabled={opening} onClick={() => void viewPortal()}>
+          {opening ? 'Opening…' : 'View their page'}
+        </button>
+        <button type="button" className="primary-btn" disabled={opening} onClick={() => void sharePortal()}>
           {linkCopied ? 'Link copied' : 'Send their page'}
         </button>
-        {pageLink ? (
-          <a className="secondary-btn" href={pageLink} target="_blank" rel="noreferrer">
-            Open their page
-          </a>
-        ) : null}
+        {openError ? <p className="alert">{openError}</p> : null}
         {client.portalToken ? (
           <button
             type="button"
